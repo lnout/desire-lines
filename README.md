@@ -30,8 +30,9 @@ Tip: let people walk for a few days, then use **Pave worn trails** (trails cycli
 Each park has cycle-route entrances on its boundary (red labels). Cyclists ride slowly and grumpily on
 grass and footpaths, happily on shared paths, and fastest on cycleways. Shared paths are cheaper than a
 separate cycleway plus footpath, but busy ones produce near-misses; walkers also stray onto cycleways
-when it saves them distance, and step onto them to cross. Paint a **zebra crossing** where a path meets a
-cycleway: bikes give way there, so crossings stop near-misses. **Bike parking** ($250, 8 bikes) goes within
+when it saves them distance, and step onto them to cross. Click a cycleway to place a **zebra crossing**: it
+reads the cycleway's direction and width, spans it, and joins up footpaths that stop short on either side.
+Bikes give way there, so crossings stop near-misses. Shared paths and cycleways are always at least 2 m wide. **Bike parking** ($250, 8 bikes) goes within
 7 m of a destination entrance; cyclists arriving with nowhere to lock up are unhappy, and full racks don't help
 much either. Cyclist satisfaction is its own line in the inspection.
 

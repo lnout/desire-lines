@@ -29,7 +29,7 @@ SURFACE[T.PLAZA] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.GATE] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.SHARED] = [190, 196, 190, 128, 136, 130];
 SURFACE[T.CYCLEWAY] = [170, 70, 56, 112, 44, 36];
-SURFACE[T.CROSSING] = [72, 75, 80, 48, 50, 54];
+SURFACE[T.CROSSING] = [170, 70, 56, 112, 44, 36];   // under the zebra, it's still cycleway
 
 const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
 
@@ -139,30 +139,8 @@ export class Renderer {
       }
     }
 
-    // zebra crossings: white bars running along the cycleway, so walkers step across them
-    for (let i = 0; i < N; i++) {
-      if (type[i] !== T.CROSSING) continue;
-      const x = i % W, y = (i / W) | 0;
-      // Cycleway direction from neighbouring cycleway cells (orientation averaged on the doubled angle).
-      let c2 = 0, s2 = 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        if (!dx && !dy) continue;
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const nt = type[ny * W + nx];
-        const wgt = (nt === T.CYCLEWAY ? 1 : nt === T.CROSSING ? 0.6 : 0) / Math.hypot(dx, dy);
-        if (!wgt) continue;
-        const a = Math.atan2(dy, dx) * 2;
-        c2 += Math.cos(a) * wgt; s2 += Math.sin(a) * wgt;
-      }
-      const phi = c2 || s2 ? Math.atan2(s2, c2) / 2 : 0;
-      g.save();
-      g.beginPath(); g.rect(x * s, y * s, s, s); g.clip();
-      g.translate((x + 0.5) * s, (y + 0.5) * s); g.rotate(phi);
-      g.fillStyle = 'rgba(248,248,244,0.95)';
-      for (const off of [-0.27, 0.23]) g.fillRect(-s, off * s, s * 2, s * 0.2);
-      g.restore();
-    }
+    // zebra crossings: drawn whole, on top of the path surfaces, so they read as one crossing
+    for (const c of sim.crossings) this.drawCrossing(g, c, s);
 
     // walls
     for (let i = 0; i < N; i++) if (type[i] === T.WALL) {
@@ -449,6 +427,17 @@ export class Renderer {
       }
     }
 
+    // crossing preview: outline of the zebra that a click would paint
+    if (ui.crossingPlan?.ok) {
+      const c = ui.crossingPlan.rect;
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      this.drawCrossing(ctx, c, s);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(240,232,210,0.6)';
+      for (const i of ui.crossingPlan.gap) ctx.fillRect((i % W) * s, ((i / W) | 0) * s, s, s);
+    }
+
     // speech bubbles
     for (const b of ui.bubbles) this.drawBubble(ctx, b, s);
   }
@@ -496,6 +485,25 @@ export class Renderer {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.15);
       ctx.beginPath(); ctx.arc(x, y - lift, s * 1.1, 0, 7); ctx.stroke();
     }
+  }
+
+  // Dark band straight across the cycleway with white bars running along it (the classic zebra).
+  drawCrossing(g, c, s) {
+    const ang = Math.atan2(c.uy, c.ux);
+    const w = c.a + c.b + 0.5;               // across the cycleway, a little over each edge
+    g.save();
+    g.translate(c.cx * s, c.cy * s);
+    g.rotate(ang);
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(-c.half * s + s * 0.08, -w / 2 * s + s * 0.1, c.half * 2 * s, w * s);
+    g.fillStyle = '#4a4d52';
+    g.fillRect(-c.half * s, -w / 2 * s, c.half * 2 * s, w * s);
+    g.fillStyle = '#f7f6f0';
+    const bar = 0.32, step = 0.62;
+    const count = Math.max(2, Math.floor((w - 0.2) / step));
+    const start = -((count - 1) * step) / 2;
+    for (let k = 0; k < count; k++) g.fillRect(-c.half * 0.86 * s, (start + k * step - bar / 2) * s, c.half * 1.72 * s, bar * s);
+    g.restore();
   }
 
   drawRackReach(ctx, sim, s) {

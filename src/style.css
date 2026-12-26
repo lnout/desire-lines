@@ -110,6 +110,7 @@ kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-rad
 .seg button:last-of-type { border-radius: 0 6px 6px 0; }
 .seg button.on { color: var(--bush); background: var(--sign); border-color: var(--sign); }
 .seg.disabled { opacity: 0.35; pointer-events: none; }
+.seg button:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
 
 .tool-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .action {

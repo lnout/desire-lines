@@ -40,10 +40,12 @@ export function inspect(sim) {
   const lawn = lawnHealth(sim);
   const sandbox = !!sim.level.sandbox;
   const budgetLeft = sandbox ? 0 : Math.max(0, sim.remaining / sim.budget);
+  // Budget management: keeping 15% in reserve earns full marks; hoarding more earns nothing extra.
+  const budgetScore = Math.min(1, budgetLeft / 0.15);
   const incidents = sim.totals.flowersLost + sim.totals.hedgeBreaches * 2;
 
-  const wHappy = 0.34, wBike = 0.12, wLawn = 0.28, wPath = 0.14, wBudget = sandbox ? 0 : 0.12;
-  const raw = (wHappy * happiness + wBike * bikeHappy + wLawn * lawn + wPath * pathUse + wBudget * budgetLeft) / (wHappy + wBike + wLawn + wPath + wBudget);
+  const wHappy = 0.33, wBike = 0.15, wLawn = 0.28, wPath = 0.14, wBudget = sandbox ? 0 : 0.1;
+  const raw = (wHappy * happiness + wBike * bikeHappy + wLawn * lawn + wPath * pathUse + wBudget * budgetScore) / (wHappy + wBike + wLawn + wPath + wBudget);
   const score = Math.max(0, Math.min(100, Math.round(raw * 100 - Math.min(8, incidents * 0.25))));
   const grade = score >= 87 ? 'A+' : score >= 78 ? 'A' : score >= 68 ? 'B' : score >= 58 ? 'C' : score >= 48 ? 'D' : 'F';
 
@@ -87,7 +89,7 @@ export function inspect(sim) {
       { key: 'bike', label: 'Cyclist satisfaction', value: bikeHappy, weight: wBike },
       { key: 'lawn', label: 'Lawn condition', value: lawn, weight: wLawn },
       { key: 'path', label: 'Paths actually used', value: pathUse, weight: wPath },
-      ...(sandbox ? [] : [{ key: 'budget', label: 'Budget left', value: budgetLeft, weight: wBudget }]),
+      ...(sandbox ? [] : [{ key: 'budget', label: 'Budget management', value: budgetScore, weight: wBudget }]),
     ],
     achievements: achievements(sim, { healthy, pathUse, happiness, grade }),
   };

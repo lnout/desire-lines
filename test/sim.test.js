@@ -145,16 +145,41 @@ test('zebra crossings stop near-misses where a footpath crosses a cycleway', () 
   const lvl = (zebra) => ({
     id: 'z', name: 'z', budget: 1e6, tripsPerDay: 300, mix: { cyclist: 1, commuter: 1 },
     build(b, T) {
-      b.line(T.CYCLEWAY, [[1, 32], [94, 32]], 2);
       b.line(T.PATH, [[48, 1], [48, 62]], 2);
-      if (zebra) b.rect(T.CROSSING, 47, 31, 2, 2);
+      b.line(T.CYCLEWAY, [[1, 32], [94, 32]], 2);
       b.gate('W', 0, 30, 1, 4, { cycle: true });
       b.gate('E', 95, 30, 1, 4, { cycle: true });
       b.gate('N', 46, 0, 4, 1, { attract: { cyclist: 0 } });
       b.gate('S', 46, 63, 4, 1, { attract: { cyclist: 0 } });
     },
   });
-  const plain = bikeDay(new Sim(lvl(false), 3)), zebra = bikeDay(new Sim(lvl(true), 3));
+  const withZebra = new Sim(lvl(true), 3);
+  assert.ok(withZebra.placeCrossing(48, 32).ok);
+  const plain = bikeDay(new Sim(lvl(false), 3)), zebra = bikeDay(withZebra);
   assert.ok(plain.conflicts > 3, `no crossing: ${plain.conflicts} conflicts`);
   assert.ok(zebra.conflicts < plain.conflicts / 2, `crossing ${zebra.conflicts} vs none ${plain.conflicts}`);
+});
+
+test('a one-click zebra spans the whole cycleway and joins footpaths that stop short', () => {
+  const sim = new Sim({
+    id: 'j', name: 'j', budget: 1e6, tripsPerDay: 10, mix: { commuter: 1 },
+    build(b, T) {
+      b.line(T.CYCLEWAY, [[1, 32], [94, 32]], 3);           // 3 m wide cycleway
+      b.line(T.PATH, [[40, 1], [40, 28]], 2);               // stops 2-3 m short above...
+      b.line(T.PATH, [[40, 36], [40, 62]], 2);              // ...and below
+      b.gate('W', 0, 30, 1, 4); b.gate('E', 95, 30, 1, 4);
+    },
+  }, 1);
+  const r = sim.placeCrossing(40.3, 32.6);
+  assert.ok(r.ok, r.reason);
+  assert.deepEqual(r.linked, [true, true]);
+  // every cycleway row at x = 40 is now crossing, and the gaps are footpath
+  for (let y = 0; y < 64; y++) {
+    const t = sim.type[y * W + 40];
+    if (y >= 30 && y <= 33) assert.notEqual(t, T.CYCLEWAY, `cycleway left at y=${y}`);
+  }
+  for (let y = 26; y <= 37; y++) assert.ok([T.PATH, T.CROSSING].includes(sim.type[y * W + 40]), `gap at y=${y} (type ${sim.type[y * W + 40]})`);
+  assert.equal(sim.placeCrossing(41, 32).ok, false, 'no second crossing on top');
+  assert.ok(sim.removeCrossingNear(40.3, 32));
+  assert.equal(sim.type[32 * W + 40], T.CYCLEWAY);
 });

@@ -28,7 +28,7 @@ const TOOLS = [
   { id: 'path', name: 'Footpath', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
   { id: 'shared', name: 'Shared path', key: '3', unit: '/m²', line: true, color: 'rgba(200,206,196,0.85)' },
   { id: 'cycleway', name: 'Cycleway', key: '4', unit: '/m²', line: true, color: 'rgba(176,74,60,0.8)' },
-  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²', color: 'rgba(255,255,255,0.75)' },
+  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²' },
   { id: 'parking', name: 'Bike parking', key: '6', unit: '' },
   { id: 'fence', name: 'Fence', key: '7', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
   { id: 'hedge', name: 'Hedge', key: '8', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
@@ -152,11 +152,18 @@ function buildTools() {
   }
 }
 
+// Shared paths and cycleways are never narrower than this.
+const MIN_WIDTH = { shared: 2, cycleway: 2 };
+const brushFor = (tool) => Math.max(ui.brush, MIN_WIDTH[tool] || 1);
+
 function setTool(id) {
-  ui.tool = id; drag = null; ui.preview = null;
+  ui.tool = id; drag = null; ui.preview = null; ui.crossingPlan = null;
+  $('brush-1').disabled = !!MIN_WIDTH[id];
+  $('brush-1').title = MIN_WIDTH[id] ? 'Shared paths and cycleways are at least 2 m wide' : '';
+  setSeg('#brush-seg', 'brush', brushFor(id));
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
   const t = toolById[id];
-  const brushable = ['path', 'shared', 'cycleway', 'crossing', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  const brushable = ['path', 'shared', 'cycleway', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
   $('brush-seg').classList.toggle('disabled', !brushable);
   $('mode-seg').classList.toggle('disabled', !t.line);
   $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
@@ -168,7 +175,7 @@ function setTool(id) {
     hedge: 'Hedges are cheaper than fences, until someone pushes through.',
     flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
     sign: 'Click the lawn to place a sign. Careful people obey it. Teenagers take it as a dare.',
-    crossing: 'Paint over a cycleway where a path crosses it. Bikes give way there, so nobody gets clipped.',
+    crossing: 'Click a cycleway where people cross it. The zebra sizes itself and joins up nearby footpaths. Bikes give way there.',
     parking: 'Click near an entrance (dashed circles) to install a bike rack for 8 bikes. Cyclists hate having nowhere to lock up.',
     fence: 'Fences are the cheapest way to steer people. Most walk around. Some hop it and grumble.',
     turf: 'Paint over worn patches to re-turf them. People will wear them in again if it is their route.',
@@ -253,6 +260,16 @@ function onDown(e) {
     return;
   }
   $('view').setPointerCapture(e.pointerId);
+  if (t === 'crossing') {
+    const r = sim.placeCrossing(c.x, c.y);
+    if (!r.ok) hint(r.reason, 2600);
+    else {
+      const joined = r.linked.filter(Boolean).length;
+      hint(`Zebra crossing painted · ${money(r.cost)}${r.gap ? ` (incl. ${r.gap} m² of footpath to join it up)` : ''}${joined < 2 ? '. No footpath on one side yet.' : ''}`, 3500);
+    }
+    ui.crossingPlan = null; ui.forceGround = true; updateHud(true);
+    return;
+  }
   if (t === 'parking') {
     const r = sim.placeRack(Math.floor(c.x), Math.floor(c.y));
     hint(r.ok ? `Bike rack installed at the ${r.gate}.` : r.reason, 2600);
@@ -275,10 +292,17 @@ function onMove(e) {
   const t = ui.tool;
   if (t === 'inspect') { inspectHover(c); return; }
   $('tooltip').hidden = true;
+  if (t === 'crossing') {
+    ui.preview = null;
+    const plan = sim.planCrossing(c.x, c.y);
+    ui.crossingPlan = plan.ok ? plan : null;
+    if (plan.ok) showCost(c, `Zebra crossing · ${money(plan.cost)}`, plan.cost > sim.remaining);
+    return;
+  }
   if (t === 'sign' || t === 'parking') { ui.preview = null; return; }
   if (drag?.line) {
     drag.b = e.shiftKey ? c : snapLine(drag.a, c);
-    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    const cells = cellsAlong(drag.a, drag.b, brushFor(ui.tool));
     setPreview(cells, t);
     const len = Math.hypot(drag.b.x - drag.a.x, drag.b.y - drag.a.y);
     showCost(c, `${Math.round(len)} m · ${ui.preview.cost < 0 ? `+${money(-ui.preview.cost)} refund` : money(ui.preview.cost)}`, ui.preview.cost > sim.remaining);
@@ -286,14 +310,14 @@ function onMove(e) {
     applyFree(drag.b, c); drag.b = c;
     showCost(c, drag.spent < 0 ? `+${money(-drag.spent)} refund` : money(drag.spent), false);
   } else {
-    setPreview(cellsAlong(c, c, ui.brush), t);
+    setPreview(cellsAlong(c, c, brushFor(t)), t);
   }
 }
 
 function onUp() {
   if (!drag || !sim) return;
   if (drag.line) {
-    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    const cells = cellsAlong(drag.a, drag.b, brushFor(ui.tool));
     const r = sim.build(ui.tool, cells);
     report(r);
   } else {
@@ -304,11 +328,12 @@ function onUp() {
 }
 
 function applyFree(a, b) {
-  const r = sim.build(ui.tool, cellsAlong(a, b, ui.brush));
+  const r = sim.build(ui.tool, cellsAlong(a, b, brushFor(ui.tool)));
   drag.spent += r.spent; drag.n += r.n; drag.short = drag.short || r.short;
   if (r.n) ui.forceGround = true;
   if (ui.tool === 'bulldoze' && sim.removeSignNear(b.x, b.y)) hint('Sign removed. Half refunded.', 2000);
   if (ui.tool === 'bulldoze' && sim.removeRackNear(b.x, b.y)) hint('Bike rack removed. Half refunded.', 2000);
+  if (ui.tool === 'bulldoze' && sim.removeCrossingNear(b.x, b.y)) hint('Zebra crossing removed. Half refunded.', 2000);
 }
 
 function report(r) {
@@ -594,7 +619,7 @@ function init() {
   buildTools();
   setSeg('#brush-seg', 'brush', ui.brush);
   setSeg('#mode-seg', 'mode', ui.mode);
-  document.querySelectorAll('#brush-seg button').forEach((b) => b.addEventListener('click', () => { ui.brush = +b.dataset.brush; setSeg('#brush-seg', 'brush', ui.brush); }));
+  document.querySelectorAll('#brush-seg button').forEach((b) => b.addEventListener('click', () => { ui.brush = +b.dataset.brush; setSeg('#brush-seg', 'brush', brushFor(ui.tool)); }));
   document.querySelectorAll('#mode-seg button').forEach((b) => b.addEventListener('click', () => { ui.mode = b.dataset.mode; setSeg('#mode-seg', 'mode', ui.mode); }));
   document.querySelectorAll('.speed button').forEach((b) => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
   $('home-btn').addEventListener('click', goHome);
@@ -615,7 +640,7 @@ function init() {
   v.addEventListener('pointermove', onMove);
   v.addEventListener('pointerup', onUp);
   v.addEventListener('pointercancel', () => { drag = null; ui.preview = null; });
-  v.addEventListener('pointerleave', () => { if (!drag) { ui.preview = null; ui.hoverId = 0; $('tooltip').hidden = true; } });
+  v.addEventListener('pointerleave', () => { if (!drag) { ui.preview = null; ui.crossingPlan = null; ui.hoverId = 0; $('tooltip').hidden = true; } });
 
   window.addEventListener('keydown', (e) => {
     if (!sim || e.target.closest?.('input, textarea')) return;

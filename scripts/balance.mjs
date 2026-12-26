@@ -16,8 +16,41 @@ import { LEVELS } from '../src/levels.js';
 import { inspect } from '../src/report.js';
 
 const only = process.argv[2];
+// A complete design: cycleway across the park plus a spur to the busiest destination, racks there,
+// footpaths on the worn trails, and zebra crossings wherever paths meet the cycleway.
+function fullNet(sim) {
+  if (sim.day === 1 && !sim._net) {
+    sim._net = true;
+    const [a, b] = sim.gates.filter((g) => g.cycle);
+    sim.build('cycleway', lineCells([a.cx, a.cy], [b.cx, b.cy]));
+    const dests = sim.gates.map((g, i) => [g, i]).filter(([g]) => !g.cycle).sort((p, q) => q[0].weight - p[0].weight);
+    const main = dests[0][0];
+    // nearest point on the cross-park line to the main destination
+    const dx = b.cx - a.cx, dy = b.cy - a.cy, t = Math.max(0, Math.min(1, ((main.cx - a.cx) * dx + (main.cy - a.cy) * dy) / (dx * dx + dy * dy)));
+    sim.build('cycleway', lineCells([a.cx + dx * t, a.cy + dy * t], [main.cx, main.cy]));
+    for (const [g] of dests.slice(0, 2)) {
+      let placed = 0;
+      for (let r = 2; r <= 6 && placed < 1; r++) for (let k = 0; k < 16 && placed < 1; k++) {
+        const x = Math.floor(g.cx + Math.cos(k / 16 * 6.283) * r), y = Math.floor(g.cy + Math.sin(k / 16 * 6.283) * r);
+        if (x > 0 && y > 0 && x < 95 && y < 63 && sim.placeRack(x, y).ok) placed++;
+      }
+    }
+  }
+  if ((sim.day === 4 || sim.day === 10) && sim._d !== sim.day) { sim._d = sim.day; sim.paveTrails(0.5); sim.totals.pavedTrails = true; }
+  if (sim.day === 11 && !sim._x) {
+    sim._x = true;
+    let n = 0;
+    for (let i = 0; i < sim.type.length && n < 4; i++) {
+      if (sim.type[i] !== 12) continue;
+      if (![i - 1, i + 1, i - W, i + W].some((j) => sim.type[j] === 1 || sim.type[j] === 11)) continue;
+      if (sim.placeCrossing((i % W) + 0.5, ((i / W) | 0) + 0.5).ok) n++;
+    }
+  }
+}
+
 const strategies = {
   nothing: () => {},
+  fullNet,
   cycleNet: (sim) => {
     if (sim.day === 1 && !sim._net) {
       sim._net = true;

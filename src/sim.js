@@ -45,7 +45,10 @@ BIKE_SPEED[T.CYCLEWAY] = 1; BIKE_SPEED[T.CROSSING] = 0.55; BIKE_SPEED[T.SHARED] 
 // Construction prices, per square metre (or per item for signs).
 // Fences are the cheapest thing you can build: cheap to put up, but people hop them and resent it.
 export const PRICES = { path: 30, shared: 38, cycleway: 42, crossing: 20, parking: 250, fence: 5, hedge: 12, flowers: 20, sign: 50, turf: 6, bulldoze: 8 };
-const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY, crossing: T.CROSSING };
+const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY };
+// Surfaces people on foot arrive on when they reach a crossing.
+const WALKABLE_ROUTE = new Uint8Array(16);
+WALKABLE_ROUTE[T.PATH] = WALKABLE_ROUTE[T.SHARED] = WALKABLE_ROUTE[T.PLAZA] = WALKABLE_ROUTE[T.GATE] = 1;
 const ROUTE_TOOL = { [T.PATH]: 'path', [T.SHARED]: 'shared', [T.CYCLEWAY]: 'cycleway', [T.CROSSING]: 'crossing' };
 
 // 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
@@ -196,7 +199,7 @@ export class Sim {
     this.bikeHeat = new Float32Array(N); // recent cycling traffic (decays)
     this.signPen = new Float32Array(N);
     this.gateOf = new Int16Array(N);    // gate index + 1, 0 = none
-    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = []; this.racks = [];
+    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = []; this.racks = []; this.crossings = [];
     this.walkers = [];
     this.events = [];
     this.t = 0; this.day = 1; this.tick = 0;
@@ -621,11 +624,10 @@ export class Sim {
     const t = this.type[i];
     switch (tool) {
       case 'path': case 'shared': case 'cycleway':
-        return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== ROUTE_TYPE[tool]);
-      case 'crossing': return t === T.CYCLEWAY;
+        return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== T.CROSSING && t !== ROUTE_TYPE[tool]);
       case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (IS_ROUTE[t] === 1 && this.owned[i] === 1);
       case 'turf': return t === T.GRASS && this.wear[i] > 0.08;
-      case 'bulldoze': return IS_ROUTE[t] === 1 || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
+      case 'bulldoze': return (IS_ROUTE[t] === 1 && t !== T.CROSSING) || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;  // crossings come off whole
       default: return false;
     }
   }
@@ -656,10 +658,9 @@ export class Sim {
       if (price > 0 && this.spent + price > this.budget) { short = true; break; }
       this.spent += price; spent += price; n++;
       switch (tool) {
-        case 'path': case 'shared': case 'cycleway': case 'crossing':
+        case 'path': case 'shared': case 'cycleway':
           this.type[i] = ROUTE_TYPE[tool]; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++;
           if (tool !== 'path') this.totals[tool]++;
-          if (tool === 'crossing') this.totals.paved--;
           break;
         case 'fence': this.type[i] = T.FENCE; this.owned[i] = 1; this.totals.fenced++; break;
         case 'hedge': this.type[i] = T.HEDGE; this.owned[i] = 1; this.health[i] = 1; break;
@@ -731,6 +732,108 @@ export class Sim {
     free.parked.push(this.clock() + 30 + this.rng() * (this.rng() < 0.3 ? DAY_SECONDS * 0.6 : 90));
     this.today.parked++;
     return 'ok';
+  }
+
+  // ---------- zebra crossings ----------
+  // Work out a crossing for a click at (x, y): find the cycleway there, read its direction and
+  // width, and lay a 2.5 m wide zebra straight across it. Footpaths that stop short on either
+  // side are joined up to the crossing with a short stretch of footpath.
+  planCrossing(x, y) {
+    const { type } = this;
+    let best = -1, bd = 2.2;
+    for (let yy = Math.max(0, Math.floor(y - 3)); yy <= Math.min(H - 1, Math.floor(y + 3)); yy++)
+      for (let xx = Math.max(0, Math.floor(x - 3)); xx <= Math.min(W - 1, Math.floor(x + 3)); xx++) {
+        if (type[yy * W + xx] !== T.CYCLEWAY) continue;
+        const d = Math.hypot(xx + 0.5 - x, yy + 0.5 - y);
+        if (d < bd) { bd = d; best = yy * W + xx; }
+      }
+    if (best < 0) return { ok: false, reason: 'Click on a cycleway to paint a zebra crossing across it.' };
+    const bx = (best % W) + 0.5, by = ((best / W) | 0) + 0.5;
+    if (this.crossings.some((c) => Math.hypot(c.cx - bx, c.cy - by) < 3.5)) return { ok: false, reason: 'There is already a crossing here.' };
+
+    // Direction of the cycleway: principal axis of nearby cycleway cells.
+    let n = 0, mx = 0, my = 0;
+    const pts = [];
+    for (let yy = Math.max(0, Math.floor(by - 4)); yy <= Math.min(H - 1, Math.floor(by + 4)); yy++)
+      for (let xx = Math.max(0, Math.floor(bx - 4)); xx <= Math.min(W - 1, Math.floor(bx + 4)); xx++) {
+        const t = type[yy * W + xx];
+        if ((t === T.CYCLEWAY || t === T.CROSSING) && Math.hypot(xx + 0.5 - bx, yy + 0.5 - by) <= 4) { pts.push([xx + 0.5, yy + 0.5]); mx += xx + 0.5; my += yy + 0.5; n++; }
+      }
+    mx /= n; my /= n;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const [px, py] of pts) { sxx += (px - mx) ** 2; syy += (py - my) ** 2; sxy += (px - mx) * (py - my); }
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+
+    // Centre on the cycleway's centreline at the click, then measure its width along the normal.
+    const along = (x - mx) * ux + (y - my) * uy;
+    let cx = mx + ux * along, cy = my + uy * along;
+    const isCyc = (px, py) => { const t = type[(py | 0) * W + (px | 0)]; return px >= 0 && py >= 0 && px < W && py < H && (t === T.CYCLEWAY || t === T.CROSSING); };
+    const reach = (sgn) => { let d = 0; while (d < 6 && isCyc(cx + nx * sgn * (d + 0.25), cy + ny * sgn * (d + 0.25))) d += 0.25; return d; };
+    let a = reach(-1), b = reach(1);
+    const shift = (b - a) / 2;                 // re-centre if the click was off-centre
+    cx += nx * shift; cy += ny * shift; a = b = (a + b) / 2;
+    const half = 1.25;                         // 2.5 m wide crossing
+    const inRect = (px, py, lo, hi, h) => {
+      const du = (px - cx) * ux + (py - cy) * uy, dn = (px - cx) * nx + (py - cy) * ny;
+      return Math.abs(du) <= h && dn >= lo && dn <= hi;
+    };
+    const cells = [];
+    for (let yy = Math.max(0, Math.floor(cy - 6)); yy <= Math.min(H - 1, Math.floor(cy + 6)); yy++)
+      for (let xx = Math.max(0, Math.floor(cx - 6)); xx <= Math.min(W - 1, Math.floor(cx + 6)); xx++)
+        if (type[yy * W + xx] === T.CYCLEWAY && inRect(xx + 0.5, yy + 0.5, -a - 0.3, b + 0.3, half)) cells.push(yy * W + xx);
+    if (!cells.length) return { ok: false, reason: 'Click on a cycleway to paint a zebra crossing across it.' };
+
+    // Join footpaths on each side (up to 5 m away) with a 2 m strip of footpath.
+    const gap = [];
+    const linked = [false, false];
+    [-1, 1].forEach((sgn, k) => {
+      const edge = sgn < 0 ? a : b;
+      for (let d = 0.25; d <= 5; d += 0.25) {
+        const px = cx + nx * sgn * (edge + d), py = cy + ny * sgn * (edge + d);
+        if (px < 0 || py < 0 || px >= W || py >= H) break;
+        const t = type[(py | 0) * W + (px | 0)];
+        if (WALKABLE_ROUTE[t]) {
+          linked[k] = true;
+          const lo = sgn < 0 ? -(edge + d) : edge, hi = sgn < 0 ? -edge : edge + d;
+          for (let yy = Math.max(0, Math.floor(cy - 8)); yy <= Math.min(H - 1, Math.floor(cy + 8)); yy++)
+            for (let xx = Math.max(0, Math.floor(cx - 8)); xx <= Math.min(W - 1, Math.floor(cx + 8)); xx++) {
+              const i = yy * W + xx;
+              if (inRect(xx + 0.5, yy + 0.5, lo, hi, 1.0) && this.canBuild('path', i) && type[i] !== T.CYCLEWAY && !IS_ROUTE[type[i]]) gap.push(i);
+            }
+          break;
+        }
+        if (t === T.BUILDING || t === T.WATER || t === T.WALL) break;
+      }
+    });
+    const cost = cells.length * PRICES.crossing + gap.length * PRICES.path;
+    return { ok: true, cells, gap, cost, linked, rect: { cx, cy, ux, uy, a, b, half } };
+  }
+
+  placeCrossing(x, y) {
+    const plan = this.planCrossing(x, y);
+    if (!plan.ok) return plan;
+    if (this.spent + plan.cost > this.budget) return { ok: false, reason: 'Over budget.' };
+    for (const i of plan.cells) { this.type[i] = T.CROSSING; this.owned[i] = 1; }
+    for (const i of plan.gap) { this.type[i] = T.PATH; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++; }
+    this.spent += plan.cost;
+    this.crossings.push({ ...plan.rect, cells: plan.cells });
+    this.totals.crossing++;
+    this.version++;
+    this.refreshAll();
+    return { ok: true, cost: plan.cost, linked: plan.linked, gap: plan.gap.length };
+  }
+
+  removeCrossingNear(x, y) {
+    const k = this.crossings.findIndex((c) => Math.hypot(c.cx - x, c.cy - y) < 2);
+    if (k < 0) return false;
+    const c = this.crossings[k];
+    for (const i of c.cells) if (this.type[i] === T.CROSSING) this.type[i] = T.CYCLEWAY;
+    this.spent -= Math.round(c.cells.length * PRICES.crossing * 0.5);
+    this.crossings.splice(k, 1);
+    this.version++;
+    this.refreshAll();
+    return true;
   }
 
   removeSignNear(x, y) {

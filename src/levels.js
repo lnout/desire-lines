@@ -16,7 +16,7 @@ export const LEVELS = [
       'The Committee has acquired a rectangle of grass. Residents cut across it to the dairy, the bus stop and the apartments.',
       'Lay paths so people use them and the lawn survives to day 30. Budget is tight. Watching before you build is free.',
     ],
-    budget: 26000,
+    budget: 30000,
     tripsPerDay: 170,
     mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1, cyclist: 1.6 },
     build(b, T) {
@@ -39,7 +39,7 @@ export const LEVELS = [
       'The forecourt has an award-winning "Serpentine Promenade", designed to encourage mindful movement. In practice it encourages mud.',
       'Thousands of commuters dash between the station, the buses, the café and the Park & Ride. You can bulldoze the Promenade, but the architect will hear about it.',
     ],
-    budget: 32000,
+    budget: 30000,
     tripsPerDay: 300,
     mix: { commuter: 6, student: 2, cyclist: 3, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
     build(b, T) {
@@ -73,7 +73,7 @@ export const LEVELS = [
       'The Quad was laid out in 1926 with a perimeter path. Nobody has walked the perimeter since 1927.',
       'The Vice-Chancellor has just planted flowerbeds right across the diagonals. Twelve hundred students have a 9am lecture.',
     ],
-    budget: 36000,
+    budget: 32000,
     tripsPerDay: 320,
     mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 2.2, commuter: 1 },
     build(b, T) {
@@ -111,7 +111,7 @@ export const LEVELS = [
       'A much-loved reserve with a duck pond, a fenced playground, public toilets and a school gate that floods with families twice a day.',
       'The loop path around the pond is lovely. It just doesn\'t go anywhere anyone needs to go.',
     ],
-    budget: 32000,
+    budget: 30000,
     tripsPerDay: 230,
     mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1, cyclist: 1.8 },
     build(b, T) {

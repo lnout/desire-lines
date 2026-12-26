@@ -120,6 +120,7 @@ kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-rad
 .seg button:last-of-type { border-radius: 0 6px 6px 0; }
 .seg button.on { color: var(--bush); background: var(--sign); border-color: var(--sign); }
 .seg.disabled { opacity: 0.35; pointer-events: none; }
+.seg button:disabled { opacity: 0.35; cursor: not-allowed; text-decoration: line-through; }
 
 .tool-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .action {
@@ -722,7 +723,10 @@ BIKE_SPEED[T.CYCLEWAY] = 1; BIKE_SPEED[T.CROSSING] = 0.55; BIKE_SPEED[T.SHARED] 
 // Construction prices, per square metre (or per item for signs).
 // Fences are the cheapest thing you can build: cheap to put up, but people hop them and resent it.
 const PRICES = { path: 30, shared: 38, cycleway: 42, crossing: 20, parking: 250, fence: 5, hedge: 12, flowers: 20, sign: 50, turf: 6, bulldoze: 8 };
-const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY, crossing: T.CROSSING };
+const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY };
+// Surfaces people on foot arrive on when they reach a crossing.
+const WALKABLE_ROUTE = new Uint8Array(16);
+WALKABLE_ROUTE[T.PATH] = WALKABLE_ROUTE[T.SHARED] = WALKABLE_ROUTE[T.PLAZA] = WALKABLE_ROUTE[T.GATE] = 1;
 const ROUTE_TOOL = { [T.PATH]: 'path', [T.SHARED]: 'shared', [T.CYCLEWAY]: 'cycleway', [T.CROSSING]: 'crossing' };
 
 // 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
@@ -873,7 +877,7 @@ class Sim {
     this.bikeHeat = new Float32Array(N); // recent cycling traffic (decays)
     this.signPen = new Float32Array(N);
     this.gateOf = new Int16Array(N);    // gate index + 1, 0 = none
-    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = []; this.racks = [];
+    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = []; this.racks = []; this.crossings = [];
     this.walkers = [];
     this.events = [];
     this.t = 0; this.day = 1; this.tick = 0;
@@ -1298,11 +1302,10 @@ class Sim {
     const t = this.type[i];
     switch (tool) {
       case 'path': case 'shared': case 'cycleway':
-        return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== ROUTE_TYPE[tool]);
-      case 'crossing': return t === T.CYCLEWAY;
+        return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== T.CROSSING && t !== ROUTE_TYPE[tool]);
       case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (IS_ROUTE[t] === 1 && this.owned[i] === 1);
       case 'turf': return t === T.GRASS && this.wear[i] > 0.08;
-      case 'bulldoze': return IS_ROUTE[t] === 1 || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
+      case 'bulldoze': return (IS_ROUTE[t] === 1 && t !== T.CROSSING) || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;  // crossings come off whole
       default: return false;
     }
   }
@@ -1333,10 +1336,9 @@ class Sim {
       if (price > 0 && this.spent + price > this.budget) { short = true; break; }
       this.spent += price; spent += price; n++;
       switch (tool) {
-        case 'path': case 'shared': case 'cycleway': case 'crossing':
+        case 'path': case 'shared': case 'cycleway':
           this.type[i] = ROUTE_TYPE[tool]; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++;
           if (tool !== 'path') this.totals[tool]++;
-          if (tool === 'crossing') this.totals.paved--;
           break;
         case 'fence': this.type[i] = T.FENCE; this.owned[i] = 1; this.totals.fenced++; break;
         case 'hedge': this.type[i] = T.HEDGE; this.owned[i] = 1; this.health[i] = 1; break;
@@ -1408,6 +1410,108 @@ class Sim {
     free.parked.push(this.clock() + 30 + this.rng() * (this.rng() < 0.3 ? DAY_SECONDS * 0.6 : 90));
     this.today.parked++;
     return 'ok';
+  }
+
+  // ---------- zebra crossings ----------
+  // Work out a crossing for a click at (x, y): find the cycleway there, read its direction and
+  // width, and lay a 2.5 m wide zebra straight across it. Footpaths that stop short on either
+  // side are joined up to the crossing with a short stretch of footpath.
+  planCrossing(x, y) {
+    const { type } = this;
+    let best = -1, bd = 2.2;
+    for (let yy = Math.max(0, Math.floor(y - 3)); yy <= Math.min(H - 1, Math.floor(y + 3)); yy++)
+      for (let xx = Math.max(0, Math.floor(x - 3)); xx <= Math.min(W - 1, Math.floor(x + 3)); xx++) {
+        if (type[yy * W + xx] !== T.CYCLEWAY) continue;
+        const d = Math.hypot(xx + 0.5 - x, yy + 0.5 - y);
+        if (d < bd) { bd = d; best = yy * W + xx; }
+      }
+    if (best < 0) return { ok: false, reason: 'Click on a cycleway to paint a zebra crossing across it.' };
+    const bx = (best % W) + 0.5, by = ((best / W) | 0) + 0.5;
+    if (this.crossings.some((c) => Math.hypot(c.cx - bx, c.cy - by) < 3.5)) return { ok: false, reason: 'There is already a crossing here.' };
+
+    // Direction of the cycleway: principal axis of nearby cycleway cells.
+    let n = 0, mx = 0, my = 0;
+    const pts = [];
+    for (let yy = Math.max(0, Math.floor(by - 4)); yy <= Math.min(H - 1, Math.floor(by + 4)); yy++)
+      for (let xx = Math.max(0, Math.floor(bx - 4)); xx <= Math.min(W - 1, Math.floor(bx + 4)); xx++) {
+        const t = type[yy * W + xx];
+        if ((t === T.CYCLEWAY || t === T.CROSSING) && Math.hypot(xx + 0.5 - bx, yy + 0.5 - by) <= 4) { pts.push([xx + 0.5, yy + 0.5]); mx += xx + 0.5; my += yy + 0.5; n++; }
+      }
+    mx /= n; my /= n;
+    let sxx = 0, syy = 0, sxy = 0;
+    for (const [px, py] of pts) { sxx += (px - mx) ** 2; syy += (py - my) ** 2; sxy += (px - mx) * (py - my); }
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+
+    // Centre on the cycleway's centreline at the click, then measure its width along the normal.
+    const along = (x - mx) * ux + (y - my) * uy;
+    let cx = mx + ux * along, cy = my + uy * along;
+    const isCyc = (px, py) => { const t = type[(py | 0) * W + (px | 0)]; return px >= 0 && py >= 0 && px < W && py < H && (t === T.CYCLEWAY || t === T.CROSSING); };
+    const reach = (sgn) => { let d = 0; while (d < 6 && isCyc(cx + nx * sgn * (d + 0.25), cy + ny * sgn * (d + 0.25))) d += 0.25; return d; };
+    let a = reach(-1), b = reach(1);
+    const shift = (b - a) / 2;                 // re-centre if the click was off-centre
+    cx += nx * shift; cy += ny * shift; a = b = (a + b) / 2;
+    const half = 1.25;                         // 2.5 m wide crossing
+    const inRect = (px, py, lo, hi, h) => {
+      const du = (px - cx) * ux + (py - cy) * uy, dn = (px - cx) * nx + (py - cy) * ny;
+      return Math.abs(du) <= h && dn >= lo && dn <= hi;
+    };
+    const cells = [];
+    for (let yy = Math.max(0, Math.floor(cy - 6)); yy <= Math.min(H - 1, Math.floor(cy + 6)); yy++)
+      for (let xx = Math.max(0, Math.floor(cx - 6)); xx <= Math.min(W - 1, Math.floor(cx + 6)); xx++)
+        if (type[yy * W + xx] === T.CYCLEWAY && inRect(xx + 0.5, yy + 0.5, -a - 0.3, b + 0.3, half)) cells.push(yy * W + xx);
+    if (!cells.length) return { ok: false, reason: 'Click on a cycleway to paint a zebra crossing across it.' };
+
+    // Join footpaths on each side (up to 5 m away) with a 2 m strip of footpath.
+    const gap = [];
+    const linked = [false, false];
+    [-1, 1].forEach((sgn, k) => {
+      const edge = sgn < 0 ? a : b;
+      for (let d = 0.25; d <= 5; d += 0.25) {
+        const px = cx + nx * sgn * (edge + d), py = cy + ny * sgn * (edge + d);
+        if (px < 0 || py < 0 || px >= W || py >= H) break;
+        const t = type[(py | 0) * W + (px | 0)];
+        if (WALKABLE_ROUTE[t]) {
+          linked[k] = true;
+          const lo = sgn < 0 ? -(edge + d) : edge, hi = sgn < 0 ? -edge : edge + d;
+          for (let yy = Math.max(0, Math.floor(cy - 8)); yy <= Math.min(H - 1, Math.floor(cy + 8)); yy++)
+            for (let xx = Math.max(0, Math.floor(cx - 8)); xx <= Math.min(W - 1, Math.floor(cx + 8)); xx++) {
+              const i = yy * W + xx;
+              if (inRect(xx + 0.5, yy + 0.5, lo, hi, 1.0) && this.canBuild('path', i) && type[i] !== T.CYCLEWAY && !IS_ROUTE[type[i]]) gap.push(i);
+            }
+          break;
+        }
+        if (t === T.BUILDING || t === T.WATER || t === T.WALL) break;
+      }
+    });
+    const cost = cells.length * PRICES.crossing + gap.length * PRICES.path;
+    return { ok: true, cells, gap, cost, linked, rect: { cx, cy, ux, uy, a, b, half } };
+  }
+
+  placeCrossing(x, y) {
+    const plan = this.planCrossing(x, y);
+    if (!plan.ok) return plan;
+    if (this.spent + plan.cost > this.budget) return { ok: false, reason: 'Over budget.' };
+    for (const i of plan.cells) { this.type[i] = T.CROSSING; this.owned[i] = 1; }
+    for (const i of plan.gap) { this.type[i] = T.PATH; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++; }
+    this.spent += plan.cost;
+    this.crossings.push({ ...plan.rect, cells: plan.cells });
+    this.totals.crossing++;
+    this.version++;
+    this.refreshAll();
+    return { ok: true, cost: plan.cost, linked: plan.linked, gap: plan.gap.length };
+  }
+
+  removeCrossingNear(x, y) {
+    const k = this.crossings.findIndex((c) => Math.hypot(c.cx - x, c.cy - y) < 2);
+    if (k < 0) return false;
+    const c = this.crossings[k];
+    for (const i of c.cells) if (this.type[i] === T.CROSSING) this.type[i] = T.CYCLEWAY;
+    this.spent -= Math.round(c.cells.length * PRICES.crossing * 0.5);
+    this.crossings.splice(k, 1);
+    this.version++;
+    this.refreshAll();
+    return true;
   }
 
   removeSignNear(x, y) {
@@ -1558,7 +1662,7 @@ const LEVELS = [
       'The Committee has acquired a rectangle of grass. Residents cut across it to the dairy, the bus stop and the apartments.',
       'Lay paths so people use them and the lawn survives to day 30. Budget is tight. Watching before you build is free.',
     ],
-    budget: 26000,
+    budget: 30000,
     tripsPerDay: 170,
     mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1, cyclist: 1.6 },
     build(b, T) {
@@ -1581,7 +1685,7 @@ const LEVELS = [
       'The forecourt has an award-winning "Serpentine Promenade", designed to encourage mindful movement. In practice it encourages mud.',
       'Thousands of commuters dash between the station, the buses, the café and the Park & Ride. You can bulldoze the Promenade, but the architect will hear about it.',
     ],
-    budget: 32000,
+    budget: 30000,
     tripsPerDay: 300,
     mix: { commuter: 6, student: 2, cyclist: 3, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
     build(b, T) {
@@ -1615,7 +1719,7 @@ const LEVELS = [
       'The Quad was laid out in 1926 with a perimeter path. Nobody has walked the perimeter since 1927.',
       'The Vice-Chancellor has just planted flowerbeds right across the diagonals. Twelve hundred students have a 9am lecture.',
     ],
-    budget: 36000,
+    budget: 32000,
     tripsPerDay: 320,
     mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 2.2, commuter: 1 },
     build(b, T) {
@@ -1653,7 +1757,7 @@ const LEVELS = [
       'A much-loved reserve with a duck pond, a fenced playground, public toilets and a school gate that floods with families twice a day.',
       'The loop path around the pond is lovely. It just doesn\'t go anywhere anyone needs to go.',
     ],
-    budget: 32000,
+    budget: 30000,
     tripsPerDay: 230,
     mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1, cyclist: 1.8 },
     build(b, T) {
@@ -1736,7 +1840,7 @@ SURFACE[T.PLAZA] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.GATE] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.SHARED] = [190, 196, 190, 128, 136, 130];
 SURFACE[T.CYCLEWAY] = [170, 70, 56, 112, 44, 36];
-SURFACE[T.CROSSING] = [72, 75, 80, 48, 50, 54];
+SURFACE[T.CROSSING] = [170, 70, 56, 112, 44, 36];   // under the zebra, it's still cycleway
 
 const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
 
@@ -1846,30 +1950,8 @@ class Renderer {
       }
     }
 
-    // zebra crossings: white bars running along the cycleway, so walkers step across them
-    for (let i = 0; i < N; i++) {
-      if (type[i] !== T.CROSSING) continue;
-      const x = i % W, y = (i / W) | 0;
-      // Cycleway direction from neighbouring cycleway cells (orientation averaged on the doubled angle).
-      let c2 = 0, s2 = 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        if (!dx && !dy) continue;
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-        const nt = type[ny * W + nx];
-        const wgt = (nt === T.CYCLEWAY ? 1 : nt === T.CROSSING ? 0.6 : 0) / Math.hypot(dx, dy);
-        if (!wgt) continue;
-        const a = Math.atan2(dy, dx) * 2;
-        c2 += Math.cos(a) * wgt; s2 += Math.sin(a) * wgt;
-      }
-      const phi = c2 || s2 ? Math.atan2(s2, c2) / 2 : 0;
-      g.save();
-      g.beginPath(); g.rect(x * s, y * s, s, s); g.clip();
-      g.translate((x + 0.5) * s, (y + 0.5) * s); g.rotate(phi);
-      g.fillStyle = 'rgba(248,248,244,0.95)';
-      for (const off of [-0.27, 0.23]) g.fillRect(-s, off * s, s * 2, s * 0.2);
-      g.restore();
-    }
+    // zebra crossings: drawn whole, on top of the path surfaces, so they read as one crossing
+    for (const c of sim.crossings) this.drawCrossing(g, c, s);
 
     // walls
     for (let i = 0; i < N; i++) if (type[i] === T.WALL) {
@@ -2156,6 +2238,17 @@ class Renderer {
       }
     }
 
+    // crossing preview: outline of the zebra that a click would paint
+    if (ui.crossingPlan?.ok) {
+      const c = ui.crossingPlan.rect;
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      this.drawCrossing(ctx, c, s);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(240,232,210,0.6)';
+      for (const i of ui.crossingPlan.gap) ctx.fillRect((i % W) * s, ((i / W) | 0) * s, s, s);
+    }
+
     // speech bubbles
     for (const b of ui.bubbles) this.drawBubble(ctx, b, s);
   }
@@ -2203,6 +2296,25 @@ class Renderer {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.15);
       ctx.beginPath(); ctx.arc(x, y - lift, s * 1.1, 0, 7); ctx.stroke();
     }
+  }
+
+  // Dark band straight across the cycleway with white bars running along it (the classic zebra).
+  drawCrossing(g, c, s) {
+    const ang = Math.atan2(c.uy, c.ux);
+    const w = c.a + c.b + 0.5;               // across the cycleway, a little over each edge
+    g.save();
+    g.translate(c.cx * s, c.cy * s);
+    g.rotate(ang);
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(-c.half * s + s * 0.08, -w / 2 * s + s * 0.1, c.half * 2 * s, w * s);
+    g.fillStyle = '#4a4d52';
+    g.fillRect(-c.half * s, -w / 2 * s, c.half * 2 * s, w * s);
+    g.fillStyle = '#f7f6f0';
+    const bar = 0.32, step = 0.62;
+    const count = Math.max(2, Math.floor((w - 0.2) / step));
+    const start = -((count - 1) * step) / 2;
+    for (let k = 0; k < count; k++) g.fillRect(-c.half * 0.86 * s, (start + k * step - bar / 2) * s, c.half * 1.72 * s, bar * s);
+    g.restore();
   }
 
   drawRackReach(ctx, sim, s) {
@@ -2331,10 +2443,12 @@ function inspect(sim) {
   const lawn = lawnHealth(sim);
   const sandbox = !!sim.level.sandbox;
   const budgetLeft = sandbox ? 0 : Math.max(0, sim.remaining / sim.budget);
+  // Budget management: keeping 15% in reserve earns full marks; hoarding more earns nothing extra.
+  const budgetScore = Math.min(1, budgetLeft / 0.15);
   const incidents = sim.totals.flowersLost + sim.totals.hedgeBreaches * 2;
 
-  const wHappy = 0.34, wBike = 0.12, wLawn = 0.28, wPath = 0.14, wBudget = sandbox ? 0 : 0.12;
-  const raw = (wHappy * happiness + wBike * bikeHappy + wLawn * lawn + wPath * pathUse + wBudget * budgetLeft) / (wHappy + wBike + wLawn + wPath + wBudget);
+  const wHappy = 0.33, wBike = 0.15, wLawn = 0.28, wPath = 0.14, wBudget = sandbox ? 0 : 0.1;
+  const raw = (wHappy * happiness + wBike * bikeHappy + wLawn * lawn + wPath * pathUse + wBudget * budgetScore) / (wHappy + wBike + wLawn + wPath + wBudget);
   const score = Math.max(0, Math.min(100, Math.round(raw * 100 - Math.min(8, incidents * 0.25))));
   const grade = score >= 87 ? 'A+' : score >= 78 ? 'A' : score >= 68 ? 'B' : score >= 58 ? 'C' : score >= 48 ? 'D' : 'F';
 
@@ -2378,7 +2492,7 @@ function inspect(sim) {
       { key: 'bike', label: 'Cyclist satisfaction', value: bikeHappy, weight: wBike },
       { key: 'lawn', label: 'Lawn condition', value: lawn, weight: wLawn },
       { key: 'path', label: 'Paths actually used', value: pathUse, weight: wPath },
-      ...(sandbox ? [] : [{ key: 'budget', label: 'Budget left', value: budgetLeft, weight: wBudget }]),
+      ...(sandbox ? [] : [{ key: 'budget', label: 'Budget management', value: budgetScore, weight: wBudget }]),
     ],
     achievements: achievements(sim, { healthy, pathUse, happiness, grade }),
   };
@@ -2433,7 +2547,7 @@ const TOOLS = [
   { id: 'path', name: 'Footpath', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
   { id: 'shared', name: 'Shared path', key: '3', unit: '/m²', line: true, color: 'rgba(200,206,196,0.85)' },
   { id: 'cycleway', name: 'Cycleway', key: '4', unit: '/m²', line: true, color: 'rgba(176,74,60,0.8)' },
-  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²', color: 'rgba(255,255,255,0.75)' },
+  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²' },
   { id: 'parking', name: 'Bike parking', key: '6', unit: '' },
   { id: 'fence', name: 'Fence', key: '7', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
   { id: 'hedge', name: 'Hedge', key: '8', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
@@ -2557,11 +2671,18 @@ function buildTools() {
   }
 }
 
+// Shared paths and cycleways are never narrower than this.
+const MIN_WIDTH = { shared: 2, cycleway: 2 };
+const brushFor = (tool) => Math.max(ui.brush, MIN_WIDTH[tool] || 1);
+
 function setTool(id) {
-  ui.tool = id; drag = null; ui.preview = null;
+  ui.tool = id; drag = null; ui.preview = null; ui.crossingPlan = null;
+  $('brush-1').disabled = !!MIN_WIDTH[id];
+  $('brush-1').title = MIN_WIDTH[id] ? 'Shared paths and cycleways are at least 2 m wide' : '';
+  setSeg('#brush-seg', 'brush', brushFor(id));
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
   const t = toolById[id];
-  const brushable = ['path', 'shared', 'cycleway', 'crossing', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  const brushable = ['path', 'shared', 'cycleway', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
   $('brush-seg').classList.toggle('disabled', !brushable);
   $('mode-seg').classList.toggle('disabled', !t.line);
   $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
@@ -2573,7 +2694,7 @@ function setTool(id) {
     hedge: 'Hedges are cheaper than fences, until someone pushes through.',
     flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
     sign: 'Click the lawn to place a sign. Careful people obey it. Teenagers take it as a dare.',
-    crossing: 'Paint over a cycleway where a path crosses it. Bikes give way there, so nobody gets clipped.',
+    crossing: 'Click a cycleway where people cross it. The zebra sizes itself and joins up nearby footpaths. Bikes give way there.',
     parking: 'Click near an entrance (dashed circles) to install a bike rack for 8 bikes. Cyclists hate having nowhere to lock up.',
     fence: 'Fences are the cheapest way to steer people. Most walk around. Some hop it and grumble.',
     turf: 'Paint over worn patches to re-turf them. People will wear them in again if it is their route.',
@@ -2658,6 +2779,16 @@ function onDown(e) {
     return;
   }
   $('view').setPointerCapture(e.pointerId);
+  if (t === 'crossing') {
+    const r = sim.placeCrossing(c.x, c.y);
+    if (!r.ok) hint(r.reason, 2600);
+    else {
+      const joined = r.linked.filter(Boolean).length;
+      hint(`Zebra crossing painted · ${money(r.cost)}${r.gap ? ` (incl. ${r.gap} m² of footpath to join it up)` : ''}${joined < 2 ? '. No footpath on one side yet.' : ''}`, 3500);
+    }
+    ui.crossingPlan = null; ui.forceGround = true; updateHud(true);
+    return;
+  }
   if (t === 'parking') {
     const r = sim.placeRack(Math.floor(c.x), Math.floor(c.y));
     hint(r.ok ? `Bike rack installed at the ${r.gate}.` : r.reason, 2600);
@@ -2680,10 +2811,17 @@ function onMove(e) {
   const t = ui.tool;
   if (t === 'inspect') { inspectHover(c); return; }
   $('tooltip').hidden = true;
+  if (t === 'crossing') {
+    ui.preview = null;
+    const plan = sim.planCrossing(c.x, c.y);
+    ui.crossingPlan = plan.ok ? plan : null;
+    if (plan.ok) showCost(c, `Zebra crossing · ${money(plan.cost)}`, plan.cost > sim.remaining);
+    return;
+  }
   if (t === 'sign' || t === 'parking') { ui.preview = null; return; }
   if (drag?.line) {
     drag.b = e.shiftKey ? c : snapLine(drag.a, c);
-    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    const cells = cellsAlong(drag.a, drag.b, brushFor(ui.tool));
     setPreview(cells, t);
     const len = Math.hypot(drag.b.x - drag.a.x, drag.b.y - drag.a.y);
     showCost(c, `${Math.round(len)} m · ${ui.preview.cost < 0 ? `+${money(-ui.preview.cost)} refund` : money(ui.preview.cost)}`, ui.preview.cost > sim.remaining);
@@ -2691,14 +2829,14 @@ function onMove(e) {
     applyFree(drag.b, c); drag.b = c;
     showCost(c, drag.spent < 0 ? `+${money(-drag.spent)} refund` : money(drag.spent), false);
   } else {
-    setPreview(cellsAlong(c, c, ui.brush), t);
+    setPreview(cellsAlong(c, c, brushFor(t)), t);
   }
 }
 
 function onUp() {
   if (!drag || !sim) return;
   if (drag.line) {
-    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    const cells = cellsAlong(drag.a, drag.b, brushFor(ui.tool));
     const r = sim.build(ui.tool, cells);
     report(r);
   } else {
@@ -2709,11 +2847,12 @@ function onUp() {
 }
 
 function applyFree(a, b) {
-  const r = sim.build(ui.tool, cellsAlong(a, b, ui.brush));
+  const r = sim.build(ui.tool, cellsAlong(a, b, brushFor(ui.tool)));
   drag.spent += r.spent; drag.n += r.n; drag.short = drag.short || r.short;
   if (r.n) ui.forceGround = true;
   if (ui.tool === 'bulldoze' && sim.removeSignNear(b.x, b.y)) hint('Sign removed. Half refunded.', 2000);
   if (ui.tool === 'bulldoze' && sim.removeRackNear(b.x, b.y)) hint('Bike rack removed. Half refunded.', 2000);
+  if (ui.tool === 'bulldoze' && sim.removeCrossingNear(b.x, b.y)) hint('Zebra crossing removed. Half refunded.', 2000);
 }
 
 function report(r) {
@@ -2999,7 +3138,7 @@ function init() {
   buildTools();
   setSeg('#brush-seg', 'brush', ui.brush);
   setSeg('#mode-seg', 'mode', ui.mode);
-  document.querySelectorAll('#brush-seg button').forEach((b) => b.addEventListener('click', () => { ui.brush = +b.dataset.brush; setSeg('#brush-seg', 'brush', ui.brush); }));
+  document.querySelectorAll('#brush-seg button').forEach((b) => b.addEventListener('click', () => { ui.brush = +b.dataset.brush; setSeg('#brush-seg', 'brush', brushFor(ui.tool)); }));
   document.querySelectorAll('#mode-seg button').forEach((b) => b.addEventListener('click', () => { ui.mode = b.dataset.mode; setSeg('#mode-seg', 'mode', ui.mode); }));
   document.querySelectorAll('.speed button').forEach((b) => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
   $('home-btn').addEventListener('click', goHome);
@@ -3020,7 +3159,7 @@ function init() {
   v.addEventListener('pointermove', onMove);
   v.addEventListener('pointerup', onUp);
   v.addEventListener('pointercancel', () => { drag = null; ui.preview = null; });
-  v.addEventListener('pointerleave', () => { if (!drag) { ui.preview = null; ui.hoverId = 0; $('tooltip').hidden = true; } });
+  v.addEventListener('pointerleave', () => { if (!drag) { ui.preview = null; ui.crossingPlan = null; ui.hoverId = 0; $('tooltip').hidden = true; } });
 
   window.addEventListener('keydown', (e) => {
     if (!sim || e.target.closest?.('input, textarea')) return;
