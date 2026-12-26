@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- BODY-START -->
+<title>Desire Lines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&family=Young+Serif&display=swap">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<div id="app" class="app">
+  <header class="bar">
+    <button class="brand" id="home-btn" type="button" title="Back to the level list">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Desire Lines</span>
+    </button>
+    <div class="bar-level" id="level-name">Pocket Park</div>
+    <div class="bar-stats">
+      <div class="stat"><span class="stat-k">Day</span><span class="stat-v" id="day">1</span><span class="stat-sub">of 30</span></div>
+      <div class="stat"><span class="stat-k">Time</span><span class="stat-v" id="clock">06:00</span></div>
+      <div class="stat"><span class="stat-k">Budget</span><span class="stat-v" id="budget">$6,000</span></div>
+    </div>
+    <div class="speed" role="group" aria-label="Simulation speed">
+      <button type="button" data-speed="0" id="speed-0" title="Pause (Space)">❚❚</button>
+      <button type="button" data-speed="1" id="speed-1" title="Normal speed">1×</button>
+      <button type="button" data-speed="4" id="speed-4" title="Fast">4×</button>
+      <button type="button" data-speed="16" id="speed-16" title="Faster">16×</button>
+      <button type="button" data-speed="48" id="speed-48" title="Skip ahead">48×</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <nav class="tools" aria-label="Tools">
+      <div class="tool-group" id="tool-list"></div>
+      <div class="tool-opts" id="tool-opts">
+        <div class="seg" role="group" aria-label="Brush width" id="brush-seg">
+          <span class="seg-label">Width</span>
+          <button type="button" data-brush="1" id="brush-1">1 m</button>
+          <button type="button" data-brush="2" id="brush-2">2 m</button>
+          <button type="button" data-brush="3" id="brush-3">3 m</button>
+        </div>
+        <div class="seg" role="group" aria-label="Drawing mode" id="mode-seg">
+          <span class="seg-label">Draw</span>
+          <button type="button" data-mode="line" id="mode-line">Straight</button>
+          <button type="button" data-mode="free" id="mode-free">Freehand</button>
+        </div>
+      </div>
+      <div class="tool-actions">
+        <button type="button" class="action" id="pave-btn">Pave worn trails</button>
+        <div class="confirm" id="pave-confirm" hidden>
+          <p id="pave-text"></p>
+          <div class="confirm-row">
+            <button type="button" class="action primary" id="pave-yes">Pave them</button>
+            <button type="button" class="action" id="pave-no">Cancel</button>
+          </div>
+        </div>
+        <button type="button" class="action" id="heat-btn" aria-pressed="false">Footfall heatmap <kbd>H</kbd></button>
+        <button type="button" class="action" id="inspect-btn">Call the inspection now</button>
+      </div>
+    </nav>
+
+    <section class="stage" id="stage">
+      <canvas id="view" aria-label="The park. People walk across it."></canvas>
+      <div class="tooltip" id="tooltip" hidden></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+      <div class="hint" id="hint"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card vitals">
+        <h2 class="side-h">Park vitals</h2>
+        <div class="vital"><span>Lawn condition</span><b id="v-lawn">100%</b><canvas class="spark" id="spark-lawn" width="120" height="28"></canvas></div>
+        <div class="vital"><span>Public satisfaction</span><b id="v-happy">–</b><canvas class="spark" id="spark-happy" width="120" height="28"></canvas></div>
+        <div class="vital"><span>Walking on paving</span><b id="v-path">–</b></div>
+        <div class="vital small"><span>Hops · flowers lost · hedge holes</span><b id="v-incidents">0 · 0 · 0</b></div>
+      </section>
+      <section class="card feed-card">
+        <h2 class="side-h">Public submissions <span class="count" id="sub-count">0</span></h2>
+        <ol class="feed" id="feed"></ol>
+        <p class="feed-empty" id="feed-empty">Feedback arrives as people finish their walks.</p>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<!-- Title screen -->
+<div class="screen title-screen" id="title-screen">
+  <canvas id="title-bg" aria-hidden="true"></canvas>
+  <div class="title-inner">
+    <p class="eyebrow">Parks Committee · Path Planning Division</p>
+    <h1 class="title">Desire Lines</h1>
+    <p class="lede">People never walk where the path is. They walk where they're going. Lay out paths, fences and flowerbeds, then watch the public wear their own routes into your lawn. On day 30 the Committee inspects.</p>
+    <div class="levels" id="level-cards"></div>
+    <p class="fineprint">A <em>desire line</em> is the trail worn into grass by people taking the route they actually want. Planners call them desire paths, goat tracks or cowpaths.</p>
+  </div>
+</div>
+
+<!-- Briefing -->
+<div class="screen modal-wrap" id="brief" hidden>
+  <div class="memo" role="dialog" aria-labelledby="brief-title">
+    <p class="memo-head">MEMO · Parks Committee</p>
+    <h2 id="brief-title">Pocket Park</h2>
+    <div id="brief-body"></div>
+    <dl class="memo-facts" id="brief-facts"></dl>
+    <div class="memo-tip"><b>Planner's tip.</b> Paths cost money and fences make enemies. The park opens empty: you can let people walk for a few days to see where they go, then pave the lines they wear.</div>
+    <div class="memo-actions">
+      <button type="button" class="action primary big" id="brief-go">Open the park</button>
+      <button type="button" class="action" id="brief-back">Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inspection report -->
+<div class="screen modal-wrap" id="report" hidden>
+  <div class="memo report" role="dialog" aria-labelledby="report-title">
+    <p class="memo-head" id="report-head">INSPECTION REPORT · Day 30</p>
+    <div class="report-top">
+      <div class="grade" id="report-grade">B</div>
+      <div>
+        <h2 id="report-title">Pocket Park</h2>
+        <p class="report-headline" id="report-headline"></p>
+      </div>
+    </div>
+    <div class="metrics" id="report-metrics"></div>
+    <ul class="notes" id="report-notes"></ul>
+    <div class="achv" id="report-achv"></div>
+    <div class="report-subs" id="report-subs"></div>
+    <div class="memo-actions">
+      <button type="button" class="action primary big" id="report-next">Next park</button>
+      <button type="button" class="action" id="report-retry">Try again</button>
+      <button type="button" class="action" id="report-keep">Keep watching</button>
+      <button type="button" class="action" id="report-copy">Copy result</button>
+    </div>
+  </div>
+</div>
+<!-- BODY-END -->
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

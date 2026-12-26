@@ -7,42 +7,42 @@ import { gauss, pick } from './rng.js';
 export const PERSONAS = {
   commuter: {
     label: 'Commuter', color: '#2f5fd0', profile: 'rushed', speed: 1.75, wobble: 0.03,
-    detourTol: 0.3, grassHate: 0.05, hopHate: 0, ages: [24, 58],
+    detourTol: 0.3, grassHate: 0.05, hopHate: 0, mudHate: 0.6, ages: [24, 58],
     pref: (h) => 0.15 + 2.2 * (gauss(h, 8, 0.9) + gauss(h, 17.4, 1.1)),
   },
   retiree: {
     label: 'Retiree', color: '#9b5fc9', profile: 'careful', speed: 0.95, wobble: 0.05,
-    detourTol: 1.2, grassHate: 0.55, hopHate: 1, ages: [66, 91],
+    detourTol: 1.2, grassHate: 0.55, hopHate: 1, mudHate: 0.9, ages: [66, 91],
     pref: (h) => 0.1 + 1.2 * gauss(h, 11, 2.2),
   },
   jogger: {
     label: 'Jogger', color: '#ff7a1a', profile: 'normal', speed: 2.9, wobble: 0.02,
-    detourTol: 0.9, grassHate: 0, hopHate: 0, ages: [19, 55],
+    detourTol: 0.9, grassHate: 0, hopHate: 0, mudHate: 0.15, ages: [19, 55],
     pref: (h) => 0.15 + 1.6 * (gauss(h, 6.8, 0.8) + gauss(h, 18.8, 1.2)),
   },
   dogwalker: {
     label: 'Dog walker', color: '#8a5a32', profile: 'normal', speed: 1.1, wobble: 0.55, dog: true,
-    detourTol: 1.6, grassHate: 0, hopHate: 0.5, ages: [21, 77],
+    detourTol: 1.6, grassHate: 0, hopHate: 0.5, mudHate: 0.25, ages: [21, 77],
     pref: (h) => 0.3 + 1.2 * (gauss(h, 7.4, 1) + gauss(h, 18.4, 1.3)),
   },
   student: {
     label: 'Student', color: '#159f92', profile: 'rushed', speed: 1.3, wobble: 0.3,
-    detourTol: 0.5, grassHate: 0.05, hopHate: 0, ages: [17, 26],
+    detourTol: 0.5, grassHate: 0.05, hopHate: 0, mudHate: 0.35, ages: [17, 26],
     pref: (h) => 0.25 + gauss(h, 9.5, 1.2) + gauss(h, 12.5, 1) + gauss(h, 15.5, 1.3),
   },
   teen: {
     label: 'Teenager', color: '#e0245e', profile: 'rebel', speed: 1.45, wobble: 0.12,
-    detourTol: 0.4, grassHate: 0, hopHate: 0, ages: [13, 17],
+    detourTol: 0.4, grassHate: 0, hopHate: 0, mudHate: 0, ages: [13, 17],
     pref: (h) => 0.1 + 1.6 * gauss(h, 15.4, 0.9) + 0.8 * gauss(h, 20, 1.2),
   },
   cyclist: {
     label: 'Cyclist', color: '#e5b400', profile: 'wheels', speed: 4.3, wobble: 0.01, bike: true,
-    detourTol: 0.5, grassHate: 0.65, hopHate: 1, ages: [16, 70],
+    detourTol: 0.5, grassHate: 0.65, hopHate: 1, mudHate: 0.7, ages: [16, 70],
     pref: (h) => 0.3 + 1.4 * (gauss(h, 8, 1) + gauss(h, 17.5, 1.1)),
   },
   parent: {
     label: 'Parent with pram', color: '#e27fae', profile: 'wheels', speed: 1.0, wobble: 0.04, pram: true,
-    detourTol: 0.9, grassHate: 0.6, hopHate: 1, ages: [26, 44],
+    detourTol: 0.9, grassHate: 0.6, hopHate: 1, mudHate: 0.7, ages: [26, 44],
     pref: (h) => 0.2 + gauss(h, 10, 1.4) + 1.2 * gauss(h, 15, 0.8),
   },
 };
@@ -151,12 +151,12 @@ export function submission(rng, trip, fromLabel, toLabel) {
   if (sawSign && P.profile === 'careful') add(3, 'Thank you for the "Keep off the grass" sign. Now please give me something else to walk on.', 3);
 
   // Background noise of any public consultation
-  add(0.6, 'Can we get a bench?', 3);
-  add(0.4, 'Nice park. Needs more dogs.', 4);
-  add(0.3, 'Please name the pond after my cat, Mr Whiskers.', 3);
-  add(0.3, 'I am opposed to this park, and also to the previous park.', 1);
-  add(0.25, 'Could you make it less windy?', 2);
-  add(0.25, 'Where is the nearest flat white?', 3);
+  add(0.2, 'Can we get a bench?', 3);
+  add(0.15, 'Nice park. Needs more dogs.', 4);
+  add(0.12, 'Please name the pond after my cat, Mr Whiskers.', 3);
+  add(0.12, 'I am opposed to this park, and also to the previous park.', 1);
+  add(0.1, 'Could you make it less windy?', 2);
+  add(0.1, 'Where is the nearest flat white?', 3);
 
   let total = 0;
   for (const o of opts) total += o.w;

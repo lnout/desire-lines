@@ -15,7 +15,7 @@ export const DAY_SECONDS = 240;          // sim-seconds per day (06:00–21:00)
 export const DAY_START = 6, DAY_HOURS = 15;
 export const INSPECTION_DAY = 30;
 export const PATH_COST = 0.62;
-const WEAR_C = 0.017, WEAR_N = 0.0045;   // trampling per metre walked (centre / neighbours)
+const WEAR_C = 0.017, WEAR_N = 0.0025;   // trampling per metre walked (centre / neighbours)
 const REGROW = 1 / (12 * DAY_SECONDS);   // untrodden dirt recovers over ~12 days
 const MAX_WALKERS = 240;
 const SIGN_R = 8;
@@ -23,14 +23,14 @@ const SIGN_R = 8;
 // How much each kind of person minds each surface. Lower = more attractive.
 export const PROFILES = {
   rushed:  { grass: 0.78, fence: 5,   hedge: 14,  flowers: 1.7, path: PATH_COST, sign: 0.08 },
-  normal:  { grass: 1.0,  fence: 10,  hedge: 26,  flowers: 2.6, path: PATH_COST, sign: 0.3 },
+  normal:  { grass: 1.0,  fence: 12,  hedge: 26,  flowers: 2.6, path: PATH_COST, sign: 0.3 },
   careful: { grass: 1.45, fence: 60,  hedge: 90,  flowers: 6,   path: PATH_COST, sign: 0.75 },
   rebel:   { grass: 0.6,  fence: 2.6, hedge: 6,   flowers: 1.1, path: PATH_COST, sign: -0.15 },
   wheels:  { grass: 2.3,  fence: 120, hedge: 300, flowers: 12,  path: 0.55,      sign: 0 },
 };
 
 // Construction prices, per square metre (or per item for signs).
-export const PRICES = { path: 45, fence: 30, hedge: 18, flowers: 25, sign: 150, turf: 6, bulldoze: 10 };
+export const PRICES = { path: 30, fence: 25, hedge: 15, flowers: 20, sign: 150, turf: 5, bulldoze: 8 };
 
 // 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
 // across open lawn come out close to straight lines instead of 8-way zigzags.
@@ -174,7 +174,7 @@ export class Sim {
     this.version = 0;                   // bumps whenever the static layout changes
     this.today = freshDay(); this.days = [];
     this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false };
-    this.nextId = 1; this.subNo = 1;
+    this.nextId = 1; this.subNo = 1; this.recentSubs = [];
     this.inspected = false;
 
     buildLevel(this, level);
@@ -477,13 +477,19 @@ export class Sim {
     s -= clamp((ratio - 1.05) / P.detourTol, 0, 1) * 0.6;
     s -= grassFrac * P.grassHate;
     s -= Math.min(0.3, w.hops * 0.15 * P.hopHate);
+    s -= Math.min(0.4, (w.mudWalked / Math.max(1, w.walked)) * P.mudHate);
     s = clamp(s, 0, 1);
     const D = this.today;
     D.trips++; D.satSum += s; D.ratioSum += Math.min(ratio, 3);
     this.totals.trips++;
     if (this.rng() < 0.07) {
       const trip = { persona: w.persona, ratio, grassFrac, hops: w.hops, trampled: w.trampled, sawSign: w.sawSign, age: w.age, mud: w.mudWalked > 10 };
-      const sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
+      // Re-roll a few times so the feed doesn't repeat itself.
+      let sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
+      for (let k = 0; k < 4 && this.recentSubs.includes(sub.text); k++) sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
+      if (this.recentSubs.includes(sub.text)) return;
+      this.recentSubs.push(sub.text);
+      if (this.recentSubs.length > 10) this.recentSubs.shift();
       this.events.push({
         kind: 'submission', no: this.subNo++, day: this.day, hour: this.hour(),
         who: `${P.label}, ${w.age}`, persona: w.persona, from: this.gates[w.origin].label, to: g.label, ...sub,
