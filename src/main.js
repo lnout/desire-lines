@@ -45,7 +45,7 @@ const TIPS = [
 // ------------------------------------------------------------------ state
 const ui = {
   tool: 'inspect', brush: 2, mode: 'line', speed: 1, prevSpeed: 1, heat: false,
-  bubbles: [], preview: null, hoverId: 0, forceGround: true,
+  bubbles: [], preview: null, hoverId: 0, forceGround: true, followId: 0, trail: [], trailAt: 0,
 };
 let sim = null, levelIdx = 0, renderer = null, acc = 0, last = performance.now();
 let drag = null, modal = false, hintTimer = 0, hintUntil = 0, tipIdx = 0;
@@ -109,7 +109,7 @@ function startLevel(i) {
   levelIdx = i;
   sim = new Sim(LEVELS[i], (Date.now() % 100000) + i);
   subs = []; history = { lawn: [], happy: [] };
-  ui.bubbles = []; ui.forceGround = true; ui.preview = null;
+  ui.bubbles = []; ui.forceGround = true; ui.preview = null; ui.followId = 0; ui.trail = [];
   acc = 0;
   $('feed').innerHTML = ''; $('feed-empty').hidden = false; $('sub-count').textContent = '0';
   $('level-name').textContent = LEVELS[i].name;
@@ -230,7 +230,15 @@ function onDown(e) {
   if (!sim || modal) return;
   const c = cellAt(e);
   const t = ui.tool;
-  if (t === 'inspect') return;
+  if (t === 'inspect') {
+    // Click a walker to follow them and trace the route they really take.
+    let best = null, bd = 1.8;
+    for (const w of sim.walkers) { const d = Math.hypot(w.x - c.x, w.y - c.y); if (d < bd) { bd = d; best = w; } }
+    ui.followId = best ? best.id : 0;
+    ui.trail = best ? [[best.x, best.y]] : [];
+    if (best) hint(`Following a ${PERSONAS[best.persona].label.toLowerCase()} to the ${sim.gates[best.dest].label}. Click empty lawn to stop.`, 4000);
+    return;
+  }
   $('view').setPointerCapture(e.pointerId);
   if (t === 'sign') {
     const x = Math.floor(c.x), y = Math.floor(c.y);
@@ -455,6 +463,7 @@ function updateHud(force) {
   hudAt = now;
   const h = sim.hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
   $('day').textContent = String(sim.day);
+  $('day-sub').textContent = sim.day <= INSPECTION_DAY ? `of ${INSPECTION_DAY}` : 'inspected';
   $('clock').textContent = `${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}`;
   const b = $('budget');
   b.textContent = money(sim.remaining);
@@ -510,6 +519,20 @@ function frame(now) {
     // bubbles follow their walkers
     const t = performance.now();
     ui.bubbles = ui.bubbles.filter((b) => (t - b.born) / 1000 < b.life);
+    if (ui.followId) {
+      const fw = sim.walkers.find((x) => x.id === ui.followId);
+      if (fw) {
+        const lastPt = ui.trail[ui.trail.length - 1];
+        if (!lastPt || Math.hypot(fw.x - lastPt[0], fw.y - lastPt[1]) > 0.6) ui.trail.push([fw.x, fw.y]);
+        ui.hoverId = fw.id;
+      } else {
+        const done = ui.trail.length > 3;
+        ui.followId = 0; ui.hoverId = 0;
+        $('tooltip').hidden = true;
+        if (done) hint('They made it. The dotted line is the route they chose.', 3500);
+        setTimeout(() => { if (!ui.followId) ui.trail = []; }, 3500);
+      }
+    }
     for (const b of ui.bubbles) { const w = sim.walkers.find((x) => x.id === b.id); if (w) { b.x = w.x; b.y = w.y; } }
     renderer.draw(sim, ui);
     updateHud();

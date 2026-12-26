@@ -110,9 +110,11 @@ export const LEVELS = [
       b.line(T.PATH, ellipsePts(34, 30, 16.5, 12), 2);
       b.label(34, 30, 'Duck Pond');
       b.rect(T.PLAZA, 60, 18, 15, 12);
-      b.line(T.FENCE, [[59.5, 17.5], [75.5, 17.5], [75.5, 30.5], [70, 30.5]], 1);
+      // Playground fence with a gate on each side.
+      b.line(T.FENCE, [[59.5, 22], [59.5, 17.5], [64.5, 17.5]], 1);
+      b.line(T.FENCE, [[69.5, 17.5], [75.5, 17.5], [75.5, 21.5]], 1);
+      b.line(T.FENCE, [[75.5, 25.5], [75.5, 30.5], [70, 30.5]], 1);
       b.line(T.FENCE, [[65, 30.5], [59.5, 30.5], [59.5, 26]], 1);
-      b.line(T.FENCE, [[59.5, 22], [59.5, 17.5]], 1);
       b.building(80, 40, 6, 5, 'Toilets', '#9fb4a8');
       for (const [x, y] of [[12, 10], [20, 50], [52, 10], [52, 48], [88, 30], [70, 54], [84, 56], [10, 36], [44, 52], [64, 40], [28, 10], [90, 6]]) b.tree(x, y, 2.8);
       b.gate('Playground', 65, 22, 5, 3, { weight: 1.3, attract: { parent: 4, teen: 0.3, commuter: 0.1, cyclist: 0 } });

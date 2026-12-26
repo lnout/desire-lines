@@ -1,0 +1,2676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Desire Lines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;600&family=Young+Serif&display=swap">
+<style>
+/* Layout: a park-signage console — tool rail | the lawn | vitals & submissions.
+   One deliberate look (bush green + track-sign yellow), the same in light and dark hosts. */
+:root {
+  --bush: #173022;        /* chrome background */
+  --bush-2: #1f3d2c;      /* raised panels */
+  --bush-3: #2a4d39;      /* hover / borders */
+  --sign: #f2c230;        /* track-sign yellow accent */
+  --paper: #f4efe0;       /* memo paper */
+  --ink: #1b2a1f;         /* text on paper */
+  --fg: #e8eedd;          /* text on bush */
+  --muted: #a9bba5;
+  --bad: #ff7a6b;
+  --good: #8fd47a;
+  --f-display: "Young Serif", Georgia, "Times New Roman", serif;
+  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bush);
+  color: var(--fg);
+  font: 15px/1.45 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--sign); outline-offset: 2px; }
+kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3em; opacity: 0.6; }
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------------------------------------------------------------- header */
+.bar {
+  display: flex; align-items: center; gap: 20px;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--bush-3);
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; }
+.brand-mark {
+  width: 26px; height: 26px; border-radius: 6px; background: var(--sign); position: relative; flex: none;
+}
+.brand-mark::after {  /* a worn diagonal trail across a yellow sign */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(135deg, transparent 42%, var(--bush) 43%, var(--bush) 57%, transparent 58%);
+  border-radius: 6px;
+}
+.brand-name { font: 22px/1 var(--f-display); color: var(--fg); letter-spacing: 0.01em; }
+.bar-level { font-size: 14px; color: var(--muted); padding-left: 16px; border-left: 1px solid var(--bush-3); }
+.bar-stats { display: flex; gap: 22px; margin-left: auto; }
+.stat { display: grid; grid-template-columns: auto auto; column-gap: 6px; align-items: baseline; }
+.stat-k { grid-column: 1 / -1; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.stat-v { font: 600 18px/1.1 var(--f-data); font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: 12px; color: var(--muted); }
+.stat-v.low { color: var(--bad); }
+
+.speed { display: flex; border: 1px solid var(--bush-3); border-radius: 8px; overflow: hidden; }
+.speed button {
+  background: none; border: 0; padding: 7px 11px; font: 600 13px var(--f-data); color: var(--muted);
+  border-right: 1px solid var(--bush-3);
+}
+.speed button:last-child { border-right: 0; }
+.speed button:hover { background: var(--bush-2); color: var(--fg); }
+.speed button.on { background: var(--sign); color: var(--bush); }
+
+/* ---------------------------------------------------------------- main grid */
+.main {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 300px;
+  min-height: 0;
+}
+
+.tools {
+  padding: 14px 12px max(14px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; gap: 16px;
+  border-right: 1px solid var(--bush-3);
+  overflow-y: auto;
+  min-width: 0;
+}
+.tool-group { display: flex; flex-direction: column; gap: 4px; }
+.tool {
+  display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; background: none; text-align: left;
+}
+.tool:hover { background: var(--bush-2); }
+.tool.on { background: var(--bush-2); border-color: var(--sign); }
+.tool svg { width: 24px; height: 24px; }
+.tool-name { font-size: 14px; }
+.tool-price { font: 12px var(--f-data); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tool .key { display: none; }
+
+.tool-opts { display: flex; flex-direction: column; gap: 8px; }
+.tool-opts[hidden] { display: none; }
+.seg { display: flex; align-items: center; gap: 2px; }
+.seg-label { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); width: 50px; }
+.seg button {
+  flex: 1; background: var(--bush-2); border: 1px solid var(--bush-3); padding: 4px 6px; font-size: 12px; color: var(--muted);
+}
+.seg button:first-of-type { border-radius: 6px 0 0 6px; }
+.seg button:last-of-type { border-radius: 0 6px 6px 0; }
+.seg button.on { color: var(--bush); background: var(--sign); border-color: var(--sign); }
+.seg.disabled { opacity: 0.35; pointer-events: none; }
+
+.tool-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
+.action {
+  background: var(--bush-2); border: 1px solid var(--bush-3); border-radius: 8px;
+  padding: 8px 12px; font-size: 13px; text-align: left;
+}
+.action:hover { border-color: var(--muted); }
+.action[aria-pressed="true"] { border-color: var(--sign); color: var(--sign); }
+.action.primary { background: var(--sign); color: var(--bush); border-color: var(--sign); font-weight: 700; }
+.action.primary:hover { filter: brightness(1.06); }
+.action.big { font-size: 16px; padding: 11px 20px; }
+.confirm { background: var(--bush-2); border: 1px solid var(--sign); border-radius: 8px; padding: 10px; font-size: 13px; }
+.confirm p { margin: 0 0 8px; }
+.confirm-row { display: flex; gap: 6px; }
+
+/* ---------------------------------------------------------------- stage */
+.stage {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  display: grid; place-items: center;
+  padding: 14px;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(242,194,48,0.05), transparent 60%),
+    var(--bush);
+}
+#view { display: block; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.06); touch-action: none; }
+#view.cursor-build { cursor: crosshair; }
+#view.cursor-inspect { cursor: default; }
+
+.tooltip {
+  position: absolute; pointer-events: none; z-index: 3;
+  background: var(--paper); color: var(--ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.35); max-width: 260px;
+}
+.tooltip b { font-weight: 700; }
+.tooltip .tt-sub { color: #5d6b58; font-size: 12px; }
+
+.hint {
+  position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%);
+  background: rgba(23,48,34,0.92); color: var(--fg); border: 1px solid var(--bush-3);
+  padding: 7px 14px; border-radius: 999px; font-size: 13px; pointer-events: none; white-space: nowrap;
+  max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis;
+  transition: opacity 0.3s;
+}
+.hint:empty { opacity: 0; }
+
+.toasts { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 4; width: min(380px, calc(100% - 32px)); }
+.toast {
+  background: var(--paper); color: var(--ink); border-radius: 10px; padding: 10px 14px; font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35); border-left: 5px solid var(--sign);
+  animation: toast-in 0.35s ease-out;
+}
+.toast.warn { border-left-color: #d9534f; }
+.toast b { display: block; font: 15px var(--f-display); margin-bottom: 2px; }
+.toast.out { opacity: 0; transform: translateY(-6px); transition: all 0.4s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-10px); } }
+
+/* ---------------------------------------------------------------- side */
+.side {
+  border-left: 1px solid var(--bush-3);
+  display: flex; flex-direction: column; min-height: 0;
+  padding: 14px max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) 14px; gap: 14px;
+}
+.side-h { font: 13px var(--f-body); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.count { font: 600 11px var(--f-data); background: var(--sign); color: var(--bush); border-radius: 999px; padding: 1px 7px; letter-spacing: 0; }
+.vitals { display: flex; flex-direction: column; }
+.vital { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 8px; padding: 6px 0; border-top: 1px solid var(--bush-3); font-size: 13px; }
+.vital b { font: 600 16px var(--f-data); font-variant-numeric: tabular-nums; }
+.vital b.bad { color: var(--bad); }
+.vital b.good { color: var(--good); }
+.vital.small b { font-size: 13px; }
+.spark { grid-column: 1 / -1; width: 100%; height: 22px; margin-top: 2px; }
+
+.feed-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.feed { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.sub {
+  background: var(--paper); color: var(--ink); border-radius: 4px; padding: 9px 11px 10px; font-size: 13px; line-height: 1.4;
+  animation: sub-in 0.4s ease-out;
+  position: relative;
+}
+.sub::before { /* punched-hole of a filed submission */
+  content: ""; position: absolute; top: 9px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--bush);
+  opacity: 0.25;
+}
+.sub-meta { font: 11px var(--f-data); color: #5f6c5a; display: flex; gap: 8px; margin-bottom: 4px; }
+.sub-who { font-weight: 700; font-size: 12px; display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.stars { color: #c8901a; letter-spacing: 1px; font-size: 12px; margin-top: 4px; }
+.stars .off { color: #cfc8b4; }
+.feed-empty { color: var(--muted); font-size: 13px; margin: 0; }
+@keyframes sub-in { from { opacity: 0; transform: translateX(10px); } }
+
+/* ---------------------------------------------------------------- screens */
+.screen { position: fixed; inset: 0; z-index: 20; }
+.title-screen { background: var(--bush); overflow-y: auto; }
+#title-bg { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0.55; }
+.title-screen::before {
+  content: ""; position: fixed; inset: 0;
+  background: linear-gradient(90deg, rgba(23,48,34,0.97) 0%, rgba(23,48,34,0.88) 45%, rgba(23,48,34,0.25) 100%);
+}
+.title-inner {
+  position: relative; max-width: 760px;
+  padding-block: max(48px, 8vh) 40px;
+  padding-left: max(24px, 6vw, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sign); margin: 0 0 10px; }
+.title { font: clamp(56px, 10vw, 112px)/0.92 var(--f-display); margin: 0 0 18px; letter-spacing: -0.01em; text-wrap: balance; }
+.lede { font-size: 18px; max-width: 56ch; color: var(--fg); margin: 0 0 28px; }
+.levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.level-card {
+  text-align: left; background: rgba(31,61,44,0.92); border: 1px solid var(--bush-3); border-radius: 10px; padding: 14px 16px;
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: start;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.level-card:hover { border-color: var(--sign); transform: translateY(-1px); }
+.level-card h3 { font: 19px/1.2 var(--f-display); margin: 0; }
+.level-card p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.level-card .lc-meta { grid-column: 1 / -1; font: 12px var(--f-data); color: var(--muted); margin-top: 8px; }
+.badge {
+  font: 18px/1 var(--f-display); width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--sign); color: var(--bush);
+}
+.badge.none { background: none; border: 1px dashed var(--bush-3); color: var(--muted); font: 11px var(--f-data); }
+.fineprint { margin: 28px 0 0; font-size: 13px; color: var(--muted); max-width: 60ch; }
+
+.modal-wrap {
+  background: rgba(10,22,15,0.72); display: grid; place-items: center; overflow-y: auto;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+  backdrop-filter: blur(2px);
+}
+.memo {
+  background: var(--paper); color: var(--ink); border-radius: 6px; width: min(620px, 100%);
+  padding: 28px 32px 26px; box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  background-image: repeating-linear-gradient(transparent 0 27px, rgba(27,42,31,0.05) 27px 28px);
+}
+.memo-head { font: 600 11px var(--f-data); letter-spacing: 0.14em; color: #6b5a1a; margin: 0 0 6px; }
+.memo h2 { font: 32px/1.1 var(--f-display); margin: 0 0 14px; text-wrap: balance; }
+.memo p { margin: 0 0 12px; max-width: 62ch; }
+.memo-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
+.memo-facts div { border-top: 2px solid var(--ink); padding-top: 6px; }
+.memo-facts dt { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #5f6c5a; }
+.memo-facts dd { margin: 0; font: 600 17px var(--f-data); }
+.memo-tip { background: rgba(242,194,48,0.28); border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+.memo-actions { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+.memo .action { background: transparent; border-color: rgba(27,42,31,0.25); color: var(--ink); }
+.memo .action:hover { border-color: var(--ink); }
+.memo .action.primary { background: var(--bush); color: var(--sign); border-color: var(--bush); }
+
+.report-top { display: flex; gap: 20px; align-items: center; margin-bottom: 14px; }
+.report-top h2 { margin: 0 0 4px; }
+.report-headline { margin: 0 !important; font-size: 15px; }
+.grade {
+  flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center;
+  font: 46px/1 var(--f-display); color: var(--paper); background: var(--bush);
+  border: 4px double var(--sign); transform: rotate(-8deg);
+  animation: stamp 0.5s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes stamp { from { transform: rotate(-8deg) scale(2.2); opacity: 0; } }
+.metrics { display: grid; gap: 7px; margin: 8px 0 16px; }
+.metric { display: grid; grid-template-columns: 170px 1fr 48px; align-items: center; gap: 10px; font-size: 14px; }
+.metric-bar { height: 10px; background: rgba(27,42,31,0.12); border-radius: 5px; overflow: hidden; }
+.metric-bar i { display: block; height: 100%; background: var(--bush); border-radius: 5px; transform-origin: left; animation: grow 0.8s ease-out both; }
+.metric b { font: 600 14px var(--f-data); text-align: right; font-variant-numeric: tabular-nums; }
+@keyframes grow { from { transform: scaleX(0); } }
+.notes { margin: 0 0 14px; padding-left: 18px; font-size: 14px; display: grid; gap: 5px; }
+.achv { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.achv span { background: var(--bush); color: var(--sign); border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; }
+.report-subs { display: grid; gap: 6px; }
+.report-subs blockquote { margin: 0; padding: 6px 12px; border-left: 3px solid var(--sign); font-size: 13px; font-style: italic; }
+.report-subs cite { display: block; font-style: normal; font-size: 11px; color: #5f6c5a; margin-top: 2px; }
+
+/* ---------------------------------------------------------------- responsive */
+@media (max-width: 1100px) {
+  .main { grid-template-columns: 190px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--bush-3); flex-direction: row; max-height: 240px; }
+  .vitals { flex: 0 0 260px; }
+  .feed-card { flex: 1; }
+}
+@media (max-width: 720px) {
+  html, body { height: auto; }
+  .app { height: auto; min-height: 100%; }
+  .bar { gap: 10px 14px; }
+  .bar-level { display: none; }
+  .bar-stats { margin-left: 0; order: 3; width: 100%; justify-content: space-between; }
+  .speed { margin-left: auto; }
+  .main { display: flex; flex-direction: column; }
+  .stage { order: 1; padding: 10px 8px; min-height: 260px; }
+  .tools { order: 2; border-right: 0; border-top: 1px solid var(--bush-3); padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+  .tool-group { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .tool { grid-template-columns: 24px auto; flex: none; }
+  .tool-price { display: none; }
+  .tool-actions { flex-direction: row; flex-wrap: wrap; }
+  .side { order: 3; flex-direction: column; max-height: none; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+  .vitals { flex: none; }
+  .feed { max-height: 360px; }
+  .memo { padding: 22px 18px; }
+  .memo-facts { grid-template-columns: 1fr 1fr; }
+  .metric { grid-template-columns: 120px 1fr 42px; font-size: 13px; }
+  .report-top { flex-direction: column; align-items: flex-start; }
+  .hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+</style>
+</head>
+<body>
+<div id="app" class="app">
+  <header class="bar">
+    <button class="brand" id="home-btn" type="button" title="Back to the level list">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Desire Lines</span>
+    </button>
+    <div class="bar-level" id="level-name">Pocket Park</div>
+    <div class="bar-stats">
+      <div class="stat"><span class="stat-k">Day</span><span class="stat-v" id="day">1</span><span class="stat-sub" id="day-sub">of 30</span></div>
+      <div class="stat"><span class="stat-k">Time</span><span class="stat-v" id="clock">06:00</span></div>
+      <div class="stat"><span class="stat-k">Budget</span><span class="stat-v" id="budget">$6,000</span></div>
+    </div>
+    <div class="speed" role="group" aria-label="Simulation speed">
+      <button type="button" data-speed="0" id="speed-0" title="Pause (Space)">❚❚</button>
+      <button type="button" data-speed="1" id="speed-1" title="Normal speed">1×</button>
+      <button type="button" data-speed="4" id="speed-4" title="Fast">4×</button>
+      <button type="button" data-speed="16" id="speed-16" title="Faster">16×</button>
+      <button type="button" data-speed="48" id="speed-48" title="Skip ahead">48×</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <nav class="tools" aria-label="Tools">
+      <div class="tool-group" id="tool-list"></div>
+      <div class="tool-opts" id="tool-opts">
+        <div class="seg" role="group" aria-label="Brush width" id="brush-seg">
+          <span class="seg-label">Width</span>
+          <button type="button" data-brush="1" id="brush-1">1 m</button>
+          <button type="button" data-brush="2" id="brush-2">2 m</button>
+          <button type="button" data-brush="3" id="brush-3">3 m</button>
+        </div>
+        <div class="seg" role="group" aria-label="Drawing mode" id="mode-seg">
+          <span class="seg-label">Draw</span>
+          <button type="button" data-mode="line" id="mode-line">Straight</button>
+          <button type="button" data-mode="free" id="mode-free">Freehand</button>
+        </div>
+      </div>
+      <div class="tool-actions">
+        <button type="button" class="action" id="pave-btn">Pave worn trails</button>
+        <div class="confirm" id="pave-confirm" hidden>
+          <p id="pave-text"></p>
+          <div class="confirm-row">
+            <button type="button" class="action primary" id="pave-yes">Pave them</button>
+            <button type="button" class="action" id="pave-no">Cancel</button>
+          </div>
+        </div>
+        <button type="button" class="action" id="heat-btn" aria-pressed="false">Footfall heatmap <kbd>H</kbd></button>
+        <button type="button" class="action" id="inspect-btn">Call the inspection now</button>
+      </div>
+    </nav>
+
+    <section class="stage" id="stage">
+      <canvas id="view" aria-label="The park. People walk across it."></canvas>
+      <div class="tooltip" id="tooltip" hidden></div>
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+      <div class="hint" id="hint"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card vitals">
+        <h2 class="side-h">Park vitals</h2>
+        <div class="vital"><span>Lawn condition</span><b id="v-lawn">100%</b><canvas class="spark" id="spark-lawn" width="120" height="28"></canvas></div>
+        <div class="vital"><span>Public satisfaction</span><b id="v-happy">–</b><canvas class="spark" id="spark-happy" width="120" height="28"></canvas></div>
+        <div class="vital"><span>Walking on paving</span><b id="v-path">–</b></div>
+        <div class="vital small"><span>Hops · flowers lost · hedge holes</span><b id="v-incidents">0 · 0 · 0</b></div>
+      </section>
+      <section class="card feed-card">
+        <h2 class="side-h">Public submissions <span class="count" id="sub-count">0</span></h2>
+        <ol class="feed" id="feed"></ol>
+        <p class="feed-empty" id="feed-empty">Feedback arrives as people finish their walks.</p>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<!-- Title screen -->
+<div class="screen title-screen" id="title-screen">
+  <canvas id="title-bg" aria-hidden="true"></canvas>
+  <div class="title-inner">
+    <p class="eyebrow">Parks Committee · Path Planning Division</p>
+    <h1 class="title">Desire Lines</h1>
+    <p class="lede">People never walk where the path is. They walk where they're going. Lay out paths, fences and flowerbeds, then watch the public wear their own routes into your lawn. On day 30 the Committee inspects.</p>
+    <div class="levels" id="level-cards"></div>
+    <p class="fineprint">A <em>desire line</em> is the trail worn into grass by people taking the route they actually want. Planners call them desire paths, goat tracks or cowpaths.</p>
+  </div>
+</div>
+
+<!-- Briefing -->
+<div class="screen modal-wrap" id="brief" hidden>
+  <div class="memo" role="dialog" aria-labelledby="brief-title">
+    <p class="memo-head">MEMO · Parks Committee</p>
+    <h2 id="brief-title">Pocket Park</h2>
+    <div id="brief-body"></div>
+    <dl class="memo-facts" id="brief-facts"></dl>
+    <div class="memo-tip"><b>Planner's tip.</b> Paths cost money and fences make enemies. The park opens empty: you can let people walk for a few days to see where they go, then pave the lines they wear.</div>
+    <div class="memo-actions">
+      <button type="button" class="action primary big" id="brief-go">Open the park</button>
+      <button type="button" class="action" id="brief-back">Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inspection report -->
+<div class="screen modal-wrap" id="report" hidden>
+  <div class="memo report" role="dialog" aria-labelledby="report-title">
+    <p class="memo-head" id="report-head">INSPECTION REPORT · Day 30</p>
+    <div class="report-top">
+      <div class="grade" id="report-grade">B</div>
+      <div>
+        <h2 id="report-title">Pocket Park</h2>
+        <p class="report-headline" id="report-headline"></p>
+      </div>
+    </div>
+    <div class="metrics" id="report-metrics"></div>
+    <ul class="notes" id="report-notes"></ul>
+    <div class="achv" id="report-achv"></div>
+    <div class="report-subs" id="report-subs"></div>
+    <div class="memo-actions">
+      <button type="button" class="action primary big" id="report-next">Next park</button>
+      <button type="button" class="action" id="report-retry">Try again</button>
+      <button type="button" class="action" id="report-keep">Keep watching</button>
+      <button type="button" class="action" id="report-copy">Copy result</button>
+    </div>
+  </div>
+</div>
+<script type="module">
+const __rng = (() => {
+// Small seeded RNG so runs (and tests) are reproducible.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+
+function pickWeighted(rng, entries) {
+  // entries: [[value, weight], ...]
+  let total = 0;
+  for (const [, w] of entries) total += w;
+  let r = rng() * total;
+  for (const [v, w] of entries) {
+    r -= w;
+    if (r <= 0) return v;
+  }
+  return entries[entries.length - 1][0];
+}
+
+const gauss = (h, mu, s) => Math.exp(-0.5 * ((h - mu) / s) ** 2);
+
+return { pick, gauss, mulberry32, pickWeighted };
+})();
+
+const __personas = (() => {
+const { gauss, pick } = __rng;
+// Who walks through the park, how they feel about grass, and what they mutter.
+// profile    → which cost model they use for routing (see PROFILES in sim.js)
+// detourTol  → how much extra distance (as a fraction) before they get grumpy
+// grassHate  → how much walking on grass/mud ruins their day
+const PERSONAS = {
+  commuter: {
+    label: 'Commuter', color: '#2f5fd0', profile: 'rushed', speed: 1.75, wobble: 0.03,
+    detourTol: 0.3, grassHate: 0.05, hopHate: 0, mudHate: 0.6, ages: [24, 58],
+    pref: (h) => 0.15 + 2.2 * (gauss(h, 8, 0.9) + gauss(h, 17.4, 1.1)),
+  },
+  retiree: {
+    label: 'Retiree', color: '#9b5fc9', profile: 'careful', speed: 0.95, wobble: 0.05,
+    detourTol: 1.2, grassHate: 0.55, hopHate: 1, mudHate: 0.9, ages: [66, 91],
+    pref: (h) => 0.1 + 1.2 * gauss(h, 11, 2.2),
+  },
+  jogger: {
+    label: 'Jogger', color: '#ff7a1a', profile: 'normal', speed: 2.9, wobble: 0.02,
+    detourTol: 0.9, grassHate: 0, hopHate: 0, mudHate: 0.15, ages: [19, 55],
+    pref: (h) => 0.15 + 1.6 * (gauss(h, 6.8, 0.8) + gauss(h, 18.8, 1.2)),
+  },
+  dogwalker: {
+    label: 'Dog walker', color: '#8a5a32', profile: 'normal', speed: 1.1, wobble: 0.55, dog: true,
+    detourTol: 1.6, grassHate: 0, hopHate: 0.5, mudHate: 0.25, ages: [21, 77],
+    pref: (h) => 0.3 + 1.2 * (gauss(h, 7.4, 1) + gauss(h, 18.4, 1.3)),
+  },
+  student: {
+    label: 'Student', color: '#159f92', profile: 'rushed', speed: 1.3, wobble: 0.3,
+    detourTol: 0.5, grassHate: 0.05, hopHate: 0, mudHate: 0.35, ages: [17, 26],
+    pref: (h) => 0.25 + gauss(h, 9.5, 1.2) + gauss(h, 12.5, 1) + gauss(h, 15.5, 1.3),
+  },
+  teen: {
+    label: 'Teenager', color: '#e0245e', profile: 'rebel', speed: 1.45, wobble: 0.12,
+    detourTol: 0.4, grassHate: 0, hopHate: 0, mudHate: 0, ages: [13, 17],
+    pref: (h) => 0.1 + 1.6 * gauss(h, 15.4, 0.9) + 0.8 * gauss(h, 20, 1.2),
+  },
+  cyclist: {
+    label: 'Cyclist', color: '#e5b400', profile: 'wheels', speed: 4.3, wobble: 0.01, bike: true,
+    detourTol: 0.5, grassHate: 0.65, hopHate: 1, mudHate: 0.7, ages: [16, 70],
+    pref: (h) => 0.3 + 1.4 * (gauss(h, 8, 1) + gauss(h, 17.5, 1.1)),
+  },
+  parent: {
+    label: 'Parent with pram', color: '#e27fae', profile: 'wheels', speed: 1.0, wobble: 0.04, pram: true,
+    detourTol: 0.9, grassHate: 0.6, hopHate: 1, mudHate: 0.7, ages: [26, 44],
+    pref: (h) => 0.2 + gauss(h, 10, 1.4) + 1.2 * gauss(h, 15, 0.8),
+  },
+};
+
+// Things people say out loud, by situation.
+const LINES = {
+  commuter: {
+    spawn: ['Late. Late. Late.', 'Train in 4 minutes.', '*speed-walking intensifies*', 'Coffee. Then train. Then coffee.'],
+    grass: ['The shortest path is a straight line.', 'Pythagoras agrees with me.', 'Your path is a suggestion.',
+      'Geometry > aesthetics.', "I don't have time for curves.", 'Cutting the corner. Obviously.'],
+    path: ['Oh nice, the path goes the right way.', 'Someone actually thought about this.'],
+    detour: ['Why does this path go via Hamilton?', 'Who designed this, a snake?', 'I can SEE where I want to go.'],
+    hop: ['Fence? What fence?', 'Saved nine seconds.', 'Parkour, baby.'],
+    flowers: ['Sorry, petunias.', "Didn't see them. Didn't look."],
+    sign: ['Signs don\'t apply to people in a hurry.'],
+    hedge: ['Through the hedge it is.'],
+  },
+  retiree: {
+    grass: ['Well, I never. No path!', 'My hip does not like this lawn.', "In my day there'd be a path here."],
+    path: ['Lovely bit of paving, this.', 'Ooh, nice and level.', "I'm writing to the Council. To say thanks."],
+    sign: ['Quite right. Keep off the grass.', 'Good sign. Very legible.'],
+    detour: ["I'll take the long way. I've got all day.", 'The scenic route. How nice.'],
+    mud: ['These are my good shoes!'],
+  },
+  jogger: {
+    spawn: ['Five more k.', "In the zone. Don't talk to me."],
+    grass: ['Soft surface! Good for the knees.', 'Strava says go straight.'],
+    path: ['Personal best incoming!', 'On your left!'],
+    hop: ['Hurdles! Love it.'],
+  },
+  dogwalker: {
+    grass: ['Biscuit, NO.', "He's friendly! He's friendly!", 'Drop it. DROP IT.', 'Who\'s a good boy? Not you, right now.'],
+    path: ['Heel, Biscuit. Heel.', 'Good boy. Stay on the path.'],
+    flowers: ['Biscuit is in the petunias again.', '...I didn\'t see anything.'],
+    hedge: ['Biscuit found a gap!'],
+  },
+  student: {
+    spawn: ['Running late for my 9am. It\'s 11.'],
+    grass: ['*on phone*', 'wait where am I', 'lol', '*on phone* ...oh, grass'],
+    path: ['*on phone* ...oh, a path'],
+    hop: ['Lowkey a shortcut.'],
+    flowers: ['oops'],
+  },
+  teen: {
+    grass: ['Paths are for squares.', 'lol no', 'Make me.'],
+    sign: ['"Keep off the grass"? Ok boomer.', 'Signs are just vibes.', 'Bet.'],
+    hop: ['Fence: 0. Me: 1.', 'Too easy.'],
+    flowers: ['Flowers were mid anyway.'],
+    hedge: ['New shortcut unlocked.'],
+  },
+  cyclist: {
+    spawn: ['Ding ding!'],
+    grass: ['Where\'s the cycleway?!', 'My tyres did NOT consent to this.', 'Is this a gravel ride now?'],
+    path: ['Shared path! Ding ding!', 'Finally, some infrastructure.', 'Smooth as.'],
+    detour: ['This network has gaps.', 'Missing link. As usual.'],
+    hop: ['Lifting the bike over. Again.'],
+  },
+  parent: {
+    grass: ['Do you know how hard it is to push a pram on grass?', 'Bumpy bumpy bumpy...', 'This lawn is not pram-rated.'],
+    path: ['Smooth! Bless whoever built this.', "Baby's asleep. Don't change anything."],
+    hop: ['Lifting a pram over a fence. Great. Love that.'],
+  },
+};
+
+const GIVE_UP = ['Gave up. Calling an Uber.', 'I live here now.', 'This park is a labyrinth.', 'Nope.'];
+
+function sayLine(rng, persona, ctx) {
+  if (ctx === 'lost') return pick(rng, GIVE_UP);
+  const bank = LINES[persona]?.[ctx];
+  return bank && bank.length ? pick(rng, bank) : null;
+}
+
+// Formal written feedback, generated from how a trip actually went.
+function submission(rng, trip, fromLabel, toLabel) {
+  const P = PERSONAS[trip.persona];
+  const { ratio, grassFrac, hops, trampled, persona, sawSign, mud } = trip;
+  const opts = [];
+  const add = (w, text, stars) => opts.push({ w, text, stars });
+
+  if (grassFrac < 0.15 && ratio < 1.15) {
+    add(3, 'Thank you for putting the path where I was already going to walk.', 5);
+    add(2, `Path goes straight from the ${fromLabel} to the ${toLabel}. Five stars. Would walk again.`, 5);
+    if (P.profile === 'wheels') add(4, 'Smooth, direct, no grass. Is this what other countries feel like?', 5);
+  }
+  if (grassFrac < 0.15 && ratio > 1.35) {
+    add(4, `The path from the ${fromLabel} to the ${toLabel} took me on a scenic tour I did not request.`, 2);
+    if (P.profile === 'rushed') add(3, "I followed your path. I missed my train. I hope it was worth it.", 1);
+  }
+  if (grassFrac > 0.5) {
+    if (P.profile === 'careful') add(5, `There is no path between the ${fromLabel} and the ${toLabel}. I am ${trip.age}.`, 1);
+    if (P.profile === 'rushed') add(4, `I have walked across your lawn 400 times. I will do it 400 more. Build the path.`, 3);
+    if (P.profile === 'wheels') add(5, P.pram
+      ? 'Pushed a pram across your lawn. The baby is now an off-road enthusiast.'
+      : 'Please consider cyclists. Some of us have skinny tyres and big dreams.', 1);
+    if (mud) add(4, "It's not a lawn any more, it's a mudslide. Just pave it.", 2);
+    if (persona === 'dogwalker') add(3, 'Nice open grass. Biscuit approves. 10/10 sniffs.', 5);
+    if (persona === 'teen') add(2, 'paths r for squares', 4);
+  }
+  if (hops > 0) {
+    add(4, 'Why is there a fence across the only route anyone actually uses?', 2);
+    if (persona === 'jogger' || persona === 'teen') add(3, 'Love the new fence. Great for hurdles. Please add more.', 5);
+    if (P.profile === 'wheels') add(5, 'I had to lift my bike over your fence. My back has filed its own submission.', 1);
+  }
+  if (trampled > 0) add(4, 'Lovely flowerbed. Shame it was planted on the desire line.', 3);
+  if (sawSign && P.profile === 'rebel') add(4, 'I saw the sign. It opened up my eyes. I still walked on the grass.', 4);
+  if (sawSign && P.profile === 'careful') add(3, 'Thank you for the "Keep off the grass" sign. Now please give me something else to walk on.', 3);
+
+  // Background noise of any public consultation
+  add(0.2, 'Can we get a bench?', 3);
+  add(0.15, 'Nice park. Needs more dogs.', 4);
+  add(0.12, 'Please name the pond after my cat, Mr Whiskers.', 3);
+  add(0.12, 'I am opposed to this park, and also to the previous park.', 1);
+  add(0.1, 'Could you make it less windy?', 2);
+  add(0.1, 'Where is the nearest flat white?', 3);
+
+  let total = 0;
+  for (const o of opts) total += o.w;
+  let r = rng() * total;
+  for (const o of opts) {
+    r -= o.w;
+    if (r <= 0) return o;
+  }
+  return opts[opts.length - 1];
+}
+
+return { PERSONAS, sayLine, submission };
+})();
+
+const __sim = (() => {
+const { mulberry32, pickWeighted, gauss } = __rng;
+const { PERSONAS, sayLine, submission } = __personas;
+// ---------------------------------------------------------------------------
+// World constants. One cell = one metre.
+// ---------------------------------------------------------------------------
+const W = 96, H = 64, N = W * H;
+const T = Object.freeze({
+  GRASS: 0, PATH: 1, PLAZA: 2, GATE: 3, BUILDING: 4, WATER: 5, TREE: 6, WALL: 7, FENCE: 8, HEDGE: 9, FLOWERS: 10,
+});
+const IS_PAVED = new Uint8Array(16);
+IS_PAVED[T.PATH] = IS_PAVED[T.PLAZA] = IS_PAVED[T.GATE] = 1;
+
+const DAY_SECONDS = 240;          // sim-seconds per day (06:00–21:00)
+const DAY_START = 6, DAY_HOURS = 15;
+const INSPECTION_DAY = 30;
+const PATH_COST = 0.62;
+const WEAR_C = 0.017, WEAR_N = 0.0025;   // trampling per metre walked (centre / neighbours)
+const REGROW = 1 / (12 * DAY_SECONDS);   // untrodden dirt recovers over ~12 days
+const MAX_WALKERS = 240;
+const SIGN_R = 8;
+
+// How much each kind of person minds each surface. Lower = more attractive.
+const PROFILES = {
+  rushed:  { grass: 0.78, fence: 5,   hedge: 14,  flowers: 1.7, path: PATH_COST, sign: 0.08 },
+  normal:  { grass: 1.0,  fence: 12,  hedge: 26,  flowers: 2.6, path: PATH_COST, sign: 0.3 },
+  careful: { grass: 1.45, fence: 60,  hedge: 90,  flowers: 6,   path: PATH_COST, sign: 0.75 },
+  rebel:   { grass: 0.6,  fence: 2.6, hedge: 6,   flowers: 1.1, path: PATH_COST, sign: -0.15 },
+  wheels:  { grass: 2.3,  fence: 120, hedge: 300, flowers: 12,  path: 0.55,      sign: 0 },
+};
+
+// Construction prices, per square metre (or per item for signs).
+const PRICES = { path: 30, fence: 25, hedge: 15, flowers: 20, sign: 150, turf: 5, bulldoze: 8 };
+
+// 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
+// across open lawn come out close to straight lines instead of 8-way zigzags.
+const NB = [];
+for (let dy = -2; dy <= 2; dy++) {
+  for (let dx = -2; dx <= 2; dx++) {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (!ax && !ay) continue;
+    if (Math.max(ax, ay) === 2 && Math.min(ax, ay) !== 1) continue;
+    const kind = ax + ay === 1 ? 0 : ax === 1 && ay === 1 ? 1 : 2;
+    let m1x, m1y, m2x, m2y;
+    if (kind === 1) { m1x = dx; m1y = 0; m2x = 0; m2y = dy; }
+    else {
+      m1x = Math.sign(dx) * Math.floor(ax / 2); m1y = Math.sign(dy) * Math.floor(ay / 2);
+      m2x = Math.sign(dx) * Math.ceil(ax / 2); m2y = Math.sign(dy) * Math.ceil(ay / 2);
+    }
+    NB.push({ dx, dy, len: Math.hypot(dx, dy), kind, m1x, m1y, m2x, m2y });
+  }
+}
+
+const DIRS = 20;
+const CS = new Float32Array(DIRS), SN = new Float32Array(DIRS);
+for (let k = 0; k < DIRS; k++) { CS[k] = Math.cos((k / DIRS) * Math.PI * 2); SN[k] = Math.sin((k / DIRS) * Math.PI * 2); }
+
+class Heap {
+  constructor(cap) { this.k = new Float64Array(cap); this.v = new Int32Array(cap); this.n = 0; }
+  clear() { this.n = 0; }
+  push(key, val) {
+    if (this.n >= this.k.length) {
+      const k = new Float64Array(this.k.length * 2); k.set(this.k); this.k = k;
+      const v = new Int32Array(this.v.length * 2); v.set(this.v); this.v = v;
+    }
+    let i = this.n++;
+    const K = this.k, V = this.v;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (K[p] <= key) break;
+      K[i] = K[p]; V[i] = V[p]; i = p;
+    }
+    K[i] = key; V[i] = val;
+  }
+  pop() {
+    const K = this.k, V = this.v;
+    const top = V[0]; this.topKey = K[0];
+    const key = K[--this.n], val = V[this.n];
+    let i = 0;
+    const n = this.n;
+    while (true) {
+      let c = 2 * i + 1;
+      if (c >= n) break;
+      if (c + 1 < n && K[c + 1] < K[c]) c++;
+      if (K[c] >= key) break;
+      K[i] = K[c]; V[i] = V[c]; i = c;
+    }
+    K[i] = key; V[i] = val;
+    return top;
+  }
+}
+
+// Cost-to-reach-the-sources field over the grid.
+// Flat neighbour tables for the hot loop.
+const NBN = NB.length;
+const NB_DX = Int32Array.from(NB, (n) => n.dx), NB_DY = Int32Array.from(NB, (n) => n.dy);
+const NB_OFF = Int32Array.from(NB, (n) => n.dy * W + n.dx);
+const NB_M1 = Int32Array.from(NB, (n) => n.m1y * W + n.m1x), NB_M2 = Int32Array.from(NB, (n) => n.m2y * W + n.m2x);
+const NB_K = Int32Array.from(NB, (n) => n.kind);
+// Pre-scaled lengths: orth/diag use the mean of 2 costs, knight moves the mean of 4.
+const NB_L = Float64Array.from(NB, (n) => (n.kind === 2 ? n.len * 0.25 : n.len * 0.5));
+
+function dijkstra(cost, sources, out, heap) {
+  out.fill(Infinity);
+  heap.clear();
+  for (const s of sources) { out[s] = 0; heap.push(0, s); }
+  while (heap.n) {
+    const i = heap.pop();
+    const d = heap.topKey;
+    if (d > out[i]) continue;
+    const x = i % W, y = (i / W) | 0, ci = cost[i];
+    for (let k = 0; k < NBN; k++) {
+      const nx = x + NB_DX[k], ny = y + NB_DY[k];
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const j = i + NB_OFF[k], cj = cost[j];
+      if (cj === Infinity) continue;
+      let c;
+      const kind = NB_K[k];
+      if (kind === 0) c = NB_L[k] * (ci + cj);
+      else {
+        const ca = cost[i + NB_M1[k]], cb = cost[i + NB_M2[k]];
+        if (ca === Infinity || cb === Infinity) continue;
+        c = kind === 1 ? NB_L[k] * (ci + cj) : NB_L[k] * (ci + cj + ca + cb);
+      }
+      // Round to float32 so the heap key matches what's stored in `out`.
+      const nd = Math.fround(d + c);
+      if (nd < out[j]) { out[j] = nd; heap.push(nd, j); }
+    }
+  }
+  return out;
+}
+
+function sampleField(f, x, y) {
+  const gx = x - 0.5, gy = y - 0.5;
+  let x0 = Math.floor(gx), y0 = Math.floor(gy);
+  const fx = gx - x0, fy = gy - y0;
+  const x1 = Math.min(W - 1, x0 + 1), y1 = Math.min(H - 1, y0 + 1);
+  if (x0 < 0) x0 = 0;
+  if (y0 < 0) y0 = 0;
+  const a = f[y0 * W + x0], b = f[y0 * W + x1], c = f[y1 * W + x0], d = f[y1 * W + x1];
+  if (a === Infinity || b === Infinity || c === Infinity || d === Infinity) return f[(y | 0) * W + (x | 0)];
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+}
+
+// Footfall over the day: morning and evening peaks, a lunch bump.
+const rawCurve = (h) => 0.3 + 1.5 * gauss(h, 8.1, 1) + 0.8 * gauss(h, 12.6, 0.9) + 1.3 * gauss(h, 17.4, 1.2);
+const CURVE_NORM = (() => { let s = 0; for (let i = 0; i < 300; i++) s += rawCurve(DAY_START + (i / 300) * DAY_HOURS); return s / 300; })();
+const dayCurve = (h) => rawCurve(h) / CURVE_NORM;
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+function freshDay() {
+  return { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, ratioSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0 };
+}
+
+// ---------------------------------------------------------------------------
+class Sim {
+  constructor(level, seed = 1) {
+    this.level = level;
+    this.rng = mulberry32(seed);
+    this.type = new Uint8Array(N);
+    this.wear = new Float32Array(N);
+    this.health = new Float32Array(N);
+    this.owned = new Uint8Array(N);     // 1 = built by the player (refundable)
+    this.heat = new Float32Array(N);    // recent footfall (decays), for the heatmap
+    this.signPen = new Float32Array(N);
+    this.gateOf = new Int16Array(N);    // gate index + 1, 0 = none
+    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = [];
+    this.walkers = [];
+    this.events = [];
+    this.t = 0; this.day = 1; this.tick = 0;
+    this.spawnAcc = 0; this.regrowAcc = 0;
+    this.budget = level.budget; this.spent = 0;
+    this.version = 0;                   // bumps whenever the static layout changes
+    this.today = freshDay(); this.days = [];
+    this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false };
+    this.nextId = 1; this.subNo = 1; this.recentSubs = [];
+    this.inspected = false;
+
+    buildLevel(this, level);
+    this.initialGreen = this.countGreen();
+    this.profiles = [...new Set(Object.keys(level.mix).map((p) => PERSONAS[p].profile))];
+    this.costs = {}; this.costTick = {};
+    this.fields = this.gates.map(() => ({}));
+    this.queue = [];
+    for (let g = 0; g < this.gates.length; g++) for (const p of this.profiles) this.queue.push([g, p]);
+    this.heap = new Heap(N * 4);
+    this.refreshFields(Infinity);
+  }
+
+  // ---------- geometry helpers ----------
+  inside(x, y) { return x >= 0 && y >= 0 && x < W && y < H; }
+  idx(x, y) { return y * W + x; }
+  hour() { return DAY_START + (this.t / DAY_SECONDS) * DAY_HOURS; }
+
+  countGreen() {
+    let n = 0;
+    for (let i = 0; i < N; i++) { const t = this.type[i]; if (t === T.GRASS || t === T.FLOWERS || t === T.HEDGE) n++; }
+    return n;
+  }
+
+  // ---------- routing ----------
+  computeCost(p) {
+    if (this.costTick[p] === this.tick && this.costs[p]) return this.costs[p];
+    const P = PROFILES[p];
+    const c = this.costs[p] || (this.costs[p] = new Float32Array(N));
+    const { type, wear, health, signPen } = this;
+    for (let i = 0; i < N; i++) {
+      let v;
+      switch (type[i]) {
+        case T.GRASS: v = (1 - 0.4 * wear[i]) * P.grass + signPen[i] * P.sign; break;
+        case T.PATH: case T.PLAZA: case T.GATE: v = P.path; break;
+        case T.FLOWERS: v = health[i] > 0.2 ? P.flowers : (1 - 0.4 * wear[i]) * P.grass; break;
+        case T.HEDGE: v = health[i] > 0.15 ? P.hedge : (1 - 0.4 * wear[i]) * P.grass; break;
+        case T.FENCE: v = P.fence; break;
+        default: v = Infinity;
+      }
+      c[i] = v < 0.3 ? 0.3 : v;
+    }
+    this.costTick[p] = this.tick;
+    return c;
+  }
+
+  field(g, p) {
+    let f = this.fields[g][p];
+    if (!f) { f = this.fields[g][p] = new Float32Array(N); this.recompute(g, p); }
+    return f;
+  }
+
+  recompute(g, p) {
+    const f = this.fields[g][p] || (this.fields[g][p] = new Float32Array(N));
+    dijkstra(this.computeCost(p), this.gates[g].cells, f, this.heap);
+  }
+
+  // Refresh up to `max` routing fields, round-robin.
+  refreshFields(max) {
+    const n = Math.min(max, this.queue.length);
+    for (let k = 0; k < n; k++) {
+      const item = this.queue.shift();
+      this.recompute(item[0], item[1]);
+      this.queue.push(item);
+    }
+  }
+  refreshAll() { this.tick++; this.refreshFields(this.queue.length); }
+
+  // ---------- spawning ----------
+  pickPersona(h) {
+    return pickWeighted(this.rng, Object.entries(this.level.mix).map(([k, w]) => [k, w * PERSONAS[k].pref(h)]));
+  }
+
+  pickGate(persona, h, exclude) {
+    const entries = [];
+    this.gates.forEach((g, i) => {
+      if (i === exclude) return;
+      let w = g.weight * (g.attract?.[persona] ?? 1);
+      if (g.peaks) for (const pk of g.peaks) w *= 1 + 2.5 * gauss(h, pk, 0.6);
+      if (w > 0) entries.push([i, w]);
+    });
+    return entries.length ? pickWeighted(this.rng, entries) : -1;
+  }
+
+  spawn(persona, forced) {
+    if (this.walkers.length >= MAX_WALKERS) return null;
+    const P = PERSONAS[persona];
+    const h = this.hour();
+    const origin = forced?.origin ?? this.pickGate(persona, h, -1);
+    const dest = forced?.dest ?? this.pickGate(persona, h, origin);
+    if (origin < 0 || dest < 0) return null;
+    const cells = this.gates[origin].cells;
+    const c = cells[Math.floor(this.rng() * cells.length)];
+    const f = this.field(dest, P.profile);
+    if (f[c] === Infinity) return null;
+    const x = (c % W) + 0.2 + this.rng() * 0.6, y = ((c / W) | 0) + 0.2 + this.rng() * 0.6;
+    const [a0, a1] = P.ages;
+    const w = {
+      id: this.nextId++, persona, prof: P.profile, x, y, sx: x, sy: y, hx: 0, hy: 0,
+      speed: P.speed * (0.85 + this.rng() * 0.3), wobble: P.wobble, phase: this.rng() * 6.28, wf: 0.6 + this.rng() * 0.8,
+      origin, dest, walked: 0, onGrass: 0, onPath: 0, hops: 0, trampled: 0, mudWalked: 0, sawSign: false,
+      age: Math.round(a0 + this.rng() * (a1 - a0)), t: 0, best: f[c], stall: 0, cell: c, z: 0, sayCd: 0,
+      dogA: this.rng() * 6.28,
+    };
+    this.walkers.push(w);
+    if (this.rng() < 0.05) this.say(w, 'spawn', 1);
+    return w;
+  }
+
+  // ---------- main loop ----------
+  step(dt) {
+    this.tick++;
+    this.t += dt;
+    const h = this.hour();
+    this.spawnAcc += (this.level.tripsPerDay / DAY_SECONDS) * dayCurve(h) * dt;
+    while (this.spawnAcc >= 1) { this.spawnAcc -= 1; this.spawn(this.pickPersona(h)); }
+
+    let j = 0;
+    for (let i = 0; i < this.walkers.length; i++) {
+      const w = this.walkers[i];
+      if (this.stepWalker(w, dt)) this.walkers[j++] = w;
+    }
+    this.walkers.length = j;
+
+    this.regrowAcc += dt;
+    if (this.regrowAcc >= 1) {
+      const f = 1 - REGROW * this.regrowAcc, hf = 1 - this.regrowAcc / (2.5 * DAY_SECONDS);
+      const wear = this.wear, heat = this.heat;
+      for (let i = 0; i < N; i++) { wear[i] *= f; heat[i] *= hf; }
+      this.regrowAcc = 0;
+    }
+
+    if (this.t >= DAY_SECONDS) this.endDay();
+  }
+
+  endDay() {
+    this.t -= DAY_SECONDS;
+    this.days.push(this.today);
+    this.today = freshDay();
+    this.day++;
+    this.events.push({ kind: 'day', day: this.day });
+    if (this.day > INSPECTION_DAY && !this.inspected) {
+      this.inspected = true;
+      this.events.push({ kind: 'inspection' });
+    }
+  }
+
+  stepWalker(w, dt) {
+    w.t += dt;
+    const f = this.field(w.dest, w.prof);
+    const cost = this.costs[w.prof] || this.computeCost(w.prof);
+    const ci = (w.y | 0) * W + (w.x | 0);
+    const here = f[ci];
+    if (this.gateOf[ci] === w.dest + 1 || here < 0.9) { this.arrive(w); return false; }
+    if (here < w.best - 0.5) { w.best = here; w.stall = 0; }
+    else if ((w.stall += dt) > 25) { this.giveUp(w); return false; }
+
+    // Look around in a circle and head for the point with the lowest remaining cost.
+    const R = 1.5;
+    let bestS = Infinity, bx = 0, by = 0;
+    const c0 = cost[ci];
+    for (let k = 0; k < DIRS; k++) {
+      const dx = CS[k], dy = SN[k];
+      const sx = w.x + dx * R, sy = w.y + dy * R;
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      const cs = cost[(sy | 0) * W + (sx | 0)];
+      if (cs === Infinity) continue;
+      const mx = w.x + dx * R * 0.5, my = w.y + dy * R * 0.5;
+      const cm = cost[(my | 0) * W + (mx | 0)];
+      if (cm === Infinity) continue;
+      const v = sampleField(f, sx, sy);
+      if (v === Infinity) continue;
+      const s = v + R * (c0 + 2 * cm + cs) * 0.25;
+      if (s < bestS) { bestS = s; bx = dx; by = dy; }
+    }
+    if (bestS === Infinity) { w.stall += dt; return true; }
+
+    if (w.wobble) {
+      const a = Math.sin(w.t * w.wf + w.phase) * w.wobble;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const rx = bx * ca - by * sa; by = bx * sa + by * ca; bx = rx;
+    }
+    const k = 1 - Math.exp(-dt * 7);
+    w.hx += (bx - w.hx) * k; w.hy += (by - w.hy) * k;
+    const hl = Math.hypot(w.hx, w.hy) || 1;
+    w.hx /= hl; w.hy /= hl;
+
+    const sp = w.speed;
+    let nx = w.x + w.hx * sp * dt, ny = w.y + w.hy * sp * dt;
+    if (!this.passable(nx, ny, cost)) {
+      // Slide along whatever we bumped into.
+      const tx = w.x + w.hx * sp * dt, ty = w.y + w.hy * sp * dt;
+      if (this.passable(tx, w.y, cost)) { nx = tx; ny = w.y; }
+      else if (this.passable(w.x, ty, cost)) { nx = w.x; ny = ty; }
+      else {
+        nx = w.x + bx * sp * dt; ny = w.y + by * sp * dt;
+        if (!this.passable(nx, ny, cost)) { w.stall += dt; return true; }
+        w.hx = bx; w.hy = by;
+      }
+    }
+    w.x = nx; w.y = ny;
+    const d = sp * dt;
+    w.walked += d;
+    const ni = (ny | 0) * W + (nx | 0);
+    const t = this.type[ni];
+    if (IS_PAVED[t]) { w.onPath += d; this.today.onPath += d; }
+    else { w.onGrass += d; this.today.onGrass += d; if (this.wear[ni] > 0.6) w.mudWalked += d; }
+    this.today.walked += d;
+    if (t === T.GRASS || (t === T.FLOWERS && this.health[ni] <= 0.2) || (t === T.HEDGE && this.health[ni] <= 0.15)) {
+      this.trample(ni, d * (PERSONAS[w.persona].bike ? 1.3 : 1));
+      if (PERSONAS[w.persona].dog) this.trample(ni, d * 0.4); // the dog counts too
+    }
+    this.heat[ni] += d;
+    if (ni !== w.cell) { this.enterCell(w, ni, t); w.cell = ni; }
+    if (w.z > 0) w.z = Math.max(0, w.z - dt * 2.5);
+    w.sayCd -= dt;
+    w.dogA += dt * (2 + Math.sin(w.t));
+    return true;
+  }
+
+  passable(x, y, cost) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return false;
+    return cost[(y | 0) * W + (x | 0)] !== Infinity;
+  }
+
+  trample(i, d) {
+    const wear = this.wear, type = this.type;
+    wear[i] += WEAR_C * d * (1 - wear[i]);
+    const x = i % W, y = (i / W) | 0;
+    if (x > 0 && type[i - 1] === T.GRASS) wear[i - 1] += WEAR_N * d * (1 - wear[i - 1]);
+    if (x < W - 1 && type[i + 1] === T.GRASS) wear[i + 1] += WEAR_N * d * (1 - wear[i + 1]);
+    if (y > 0 && type[i - W] === T.GRASS) wear[i - W] += WEAR_N * d * (1 - wear[i - W]);
+    if (y < H - 1 && type[i + W] === T.GRASS) wear[i + W] += WEAR_N * d * (1 - wear[i + W]);
+  }
+
+  nearPaved(i, r) {
+    const x = i % W, y = (i / W) | 0;
+    for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++)
+      for (let xx = Math.max(0, x - r); xx <= Math.min(W - 1, x + r); xx++)
+        if (this.type[yy * W + xx] === T.PATH) return true;
+    return false;
+  }
+
+  enterCell(w, i, t) {
+    const P = PERSONAS[w.persona];
+    if (t === T.FENCE) {
+      w.hops++; this.today.hops++; this.totals.hops++; w.z = 1;
+      this.say(w, 'hop', 0.45);
+      if (this.totals.hops === 100) this.toast('achievement', 'Parkour Park', '100 fence hops. The Council is considering an Olympic bid.');
+    } else if (t === T.HEDGE && this.health[i] > 0.15) {
+      this.health[i] -= 0.1;
+      this.say(w, 'hedge', 0.3);
+      if (this.health[i] <= 0.15) {
+        this.today.hedgeBreaches++; this.totals.hedgeBreaches++; this.version++;
+        if (this.totals.hedgeBreaches === 1) this.toast('warn', 'Hedge breached', 'Someone has made a hole in your hedge. Hedges are merely a suggestion.');
+      }
+    } else if (t === T.FLOWERS && this.health[i] > 0.2) {
+      this.health[i] -= 0.12; w.trampled++;
+      this.say(w, 'flowers', 0.3);
+      if (this.health[i] <= 0.2) {
+        this.today.flowersLost++; this.totals.flowersLost++; this.version++;
+        if (this.totals.flowersLost === 1) this.toast('warn', 'Petunia down', 'The first flowerbed has been trampled. It will not be the last.');
+        if (this.totals.flowersLost === 25) this.toast('achievement', 'Petunia Massacre', '25 square metres of flowerbed, gone.');
+      }
+    } else if (t === T.GRASS) {
+      if (this.signPen[i] > 0 && !w.sawSign) {
+        w.sawSign = true;
+        if (w.prof === 'rebel' || w.prof === 'rushed') this.say(w, 'sign', 0.5);
+      }
+      if (this.rng() < 0.03) {
+        if (P.profile === 'careful' && this.wear[i] > 0.6) this.say(w, 'mud', 0.6);
+        else if (this.nearPaved(i, 3)) this.say(w, 'grass', 0.5);
+        else this.say(w, 'grass', 0.2);
+      }
+    } else if (t === T.PATH && this.rng() < 0.012) {
+      const g = this.gates[w.dest];
+      const ratioSoFar = w.walked / Math.max(4, Math.hypot(w.x - w.sx, w.y - w.sy));
+      this.say(w, ratioSoFar > 1.4 && w.walked > 25 ? 'detour' : 'path', 0.6);
+      void g;
+    }
+  }
+
+  say(w, ctx, p) {
+    if (w.sayCd > 0 || this.rng() > p) return;
+    const text = sayLine(this.rng, w.persona, ctx);
+    if (!text) return;
+    w.sayCd = 14;
+    this.events.push({ kind: 'say', id: w.id, text });
+  }
+
+  toast(tone, title, body) { this.events.push({ kind: 'toast', tone, title, body }); }
+
+  arrive(w) {
+    const g = this.gates[w.dest];
+    const straight = Math.max(4, Math.hypot(g.cx - w.sx, g.cy - w.sy));
+    const ratio = w.walked / straight;
+    const grassFrac = w.onGrass / Math.max(1, w.walked);
+    const P = PERSONAS[w.persona];
+    let s = 1;
+    s -= clamp((ratio - 1.05) / P.detourTol, 0, 1) * 0.6;
+    s -= grassFrac * P.grassHate;
+    s -= Math.min(0.3, w.hops * 0.15 * P.hopHate);
+    s -= Math.min(0.4, (w.mudWalked / Math.max(1, w.walked)) * P.mudHate);
+    s = clamp(s, 0, 1);
+    const D = this.today;
+    D.trips++; D.satSum += s; D.ratioSum += Math.min(ratio, 3);
+    this.totals.trips++;
+    if (this.rng() < 0.07) {
+      const trip = { persona: w.persona, ratio, grassFrac, hops: w.hops, trampled: w.trampled, sawSign: w.sawSign, age: w.age, mud: w.mudWalked > 10 };
+      // Re-roll a few times so the feed doesn't repeat itself.
+      let sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
+      for (let k = 0; k < 4 && this.recentSubs.includes(sub.text); k++) sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
+      if (this.recentSubs.includes(sub.text)) return;
+      this.recentSubs.push(sub.text);
+      if (this.recentSubs.length > 10) this.recentSubs.shift();
+      this.events.push({
+        kind: 'submission', no: this.subNo++, day: this.day, hour: this.hour(),
+        who: `${P.label}, ${w.age}`, persona: w.persona, from: this.gates[w.origin].label, to: g.label, ...sub,
+      });
+    }
+  }
+
+  giveUp(w) {
+    this.today.gaveUp++;
+    this.today.trips++;
+    this.today.satSum += 0;
+    w.sayCd = 0;
+    this.say(w, 'lost', 1);
+  }
+
+  // ---------- building ----------
+  canBuild(tool, i) {
+    const t = this.type[i];
+    switch (tool) {
+      case 'path': return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE;
+      case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (t === T.PATH && this.owned[i]);
+      case 'turf': return t === T.GRASS && this.wear[i] > 0.08;
+      case 'bulldoze': return t === T.PATH || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
+      default: return false;
+    }
+  }
+
+  // Price of applying `tool` to a cell. Negative = refund.
+  priceOf(tool, i) {
+    if (tool === 'bulldoze') return this.owned[i] ? -Math.round(PRICES[this.ownedTool(i)] * 0.5) : PRICES.bulldoze;
+    return PRICES[tool];
+  }
+  ownedTool(i) {
+    return { [T.PATH]: 'path', [T.FENCE]: 'fence', [T.HEDGE]: 'hedge', [T.FLOWERS]: 'flowers' }[this.type[i]] || 'path';
+  }
+
+  quote(tool, cells) {
+    let total = 0, n = 0;
+    for (const i of cells) if (this.canBuild(tool, i)) { total += this.priceOf(tool, i); n++; }
+    return { total, n };
+  }
+
+  get remaining() { return this.budget - this.spent; }
+
+  // Apply a tool to many cells. Stops when the money runs out.
+  build(tool, cells) {
+    let spent = 0, n = 0, short = false;
+    for (const i of cells) {
+      if (!this.canBuild(tool, i)) continue;
+      const price = this.priceOf(tool, i);
+      if (price > 0 && this.spent + price > this.budget) { short = true; break; }
+      this.spent += price; spent += price; n++;
+      switch (tool) {
+        case 'path': this.type[i] = T.PATH; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++; break;
+        case 'fence': this.type[i] = T.FENCE; this.owned[i] = 1; this.totals.fenced++; break;
+        case 'hedge': this.type[i] = T.HEDGE; this.owned[i] = 1; this.health[i] = 1; break;
+        case 'flowers': this.type[i] = T.FLOWERS; this.owned[i] = 1; this.health[i] = 1; this.wear[i] = 0; break;
+        case 'turf': this.wear[i] = 0; break;
+        case 'bulldoze': this.type[i] = T.GRASS; this.owned[i] = 0; this.wear[i] = Math.max(this.wear[i], 0.55); break;
+      }
+    }
+    if (n) { this.version++; this.refreshAll(); }
+    return { spent, n, short };
+  }
+
+  placeSign(x, y) {
+    const i = this.idx(x, y);
+    if (this.type[i] !== T.GRASS) return { ok: false, reason: 'Signs go on grass.' };
+    if (this.spent + PRICES.sign > this.budget) return { ok: false, reason: 'Over budget.' };
+    if (this.signs.some((s) => Math.hypot(s.x - x, s.y - y) < 3)) return { ok: false, reason: 'There is already a sign here.' };
+    this.signs.push({ x: x + 0.5, y: y + 0.5 });
+    this.spent += PRICES.sign;
+    this.totals.signs++;
+    this.computeSigns();
+    this.version++;
+    this.refreshAll();
+    return { ok: true };
+  }
+
+  removeSignNear(x, y) {
+    const k = this.signs.findIndex((s) => Math.hypot(s.x - x, s.y - y) < 1.6);
+    if (k < 0) return false;
+    this.signs.splice(k, 1);
+    this.spent -= Math.round(PRICES.sign * 0.5);
+    this.computeSigns(); this.version++; this.refreshAll();
+    return true;
+  }
+
+  computeSigns() {
+    this.signPen.fill(0);
+    for (const s of this.signs) {
+      for (let y = Math.max(0, Math.floor(s.y - SIGN_R)); y <= Math.min(H - 1, Math.ceil(s.y + SIGN_R)); y++)
+        for (let x = Math.max(0, Math.floor(s.x - SIGN_R)); x <= Math.min(W - 1, Math.ceil(s.x + SIGN_R)); x++)
+          if (Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) <= SIGN_R) this.signPen[y * W + x] = 1;
+    }
+  }
+
+  // Cells worn into trails, most worn first — the "pave the cowpaths" move.
+  trailCells(threshold = 0.55) {
+    const out = [];
+    for (let i = 0; i < N; i++) if (this.type[i] === T.GRASS && this.wear[i] >= threshold) out.push(i);
+    out.sort((a, b) => this.wear[b] - this.wear[a]);
+    return out;
+  }
+
+  drainEvents() { const e = this.events; this.events = []; return e; }
+}
+
+// ---------------------------------------------------------------------------
+// Level construction helpers
+// ---------------------------------------------------------------------------
+function buildLevel(sim, level) {
+  const set = (x, y, t) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    const i = y * W + x;
+    sim.type[i] = t;
+    sim.health[i] = 1;
+  };
+  const api = {
+    rect(t, x, y, w, h) { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) set(xx, yy, t); },
+    ellipse(t, cx, cy, rx, ry = rx) {
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++)
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++)
+          if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) set(x, y, t);
+    },
+    ring(t, cx, cy, r0, r1) {
+      for (let y = Math.floor(cy - r1); y <= Math.ceil(cy + r1); y++)
+        for (let x = Math.floor(cx - r1); x <= Math.ceil(cx + r1); x++) {
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (d >= r0 && d <= r1) set(x, y, t);
+        }
+    },
+    // A thick polyline. pts: [[x,y],...]
+    line(t, pts, width = 2) {
+      const r = width / 2;
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
+        const L = Math.hypot(x1 - x0, y1 - y0), steps = Math.ceil(L * 4) + 1;
+        for (let s = 0; s <= steps; s++) {
+          const px = x0 + ((x1 - x0) * s) / steps, py = y0 + ((y1 - y0) * s) / steps;
+          for (let y = Math.floor(py - r); y <= Math.floor(py + r); y++)
+            for (let x = Math.floor(px - r); x <= Math.floor(px + r); x++)
+              if ((x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2 <= r * r + 0.1) set(x, y, t);
+        }
+      }
+    },
+    building(x, y, w, h, label, color = '#c9b79c', roof = null) {
+      api.rect(T.BUILDING, x, y, w, h);
+      sim.buildings.push({ x, y, w, h, label, color, roof });
+    },
+    tree(x, y, r = 2.6) {
+      set(Math.floor(x), Math.floor(y), T.TREE);
+      sim.trees.push({ x, y, r, hue: Math.floor(sim.rng() * 3) });
+    },
+    gate(label, x, y, w, h, opts = {}) {
+      const cells = [];
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) {
+        set(xx, yy, T.GATE);
+        cells.push(yy * W + xx);
+      }
+      const gi = sim.gates.length;
+      for (const c of cells) sim.gateOf[c] = gi + 1;
+      sim.gates.push({
+        label, cells, cx: x + w / 2, cy: y + h / 2, weight: opts.weight ?? 1, attract: opts.attract, peaks: opts.peaks,
+        icon: opts.icon ?? '•', labelAt: opts.labelAt,
+      });
+    },
+    label(x, y, text) { sim.labels.push({ x, y, text }); },
+    sign(x, y) { sim.signs.push({ x: x + 0.5, y: y + 0.5 }); },
+    rng: sim.rng,
+  };
+  // Default: lawn edged by a low wall.
+  api.rect(T.WALL, 0, 0, W, 1); api.rect(T.WALL, 0, H - 1, W, 1);
+  api.rect(T.WALL, 0, 0, 1, H); api.rect(T.WALL, W - 1, 0, 1, H);
+  level.build(api, T);
+  sim.computeSigns();
+}
+
+return { W, H, N, T, IS_PAVED, DAY_SECONDS, DAY_START, DAY_HOURS, INSPECTION_DAY, PATH_COST, PROFILES, PRICES, dayCurve, dijkstra, Sim };
+})();
+
+const __levels = (() => {
+// Each level is a commission from the Parks Committee.
+// Coordinates are metres on a 96 × 64 grid. Gates are added last so nothing paints over them.
+
+const ellipsePts = (cx, cy, rx, ry, n = 48) =>
+  Array.from({ length: n + 1 }, (_, k) => [cx + rx * Math.cos((k / n) * Math.PI * 2), cy + ry * Math.sin((k / n) * Math.PI * 2)]);
+
+const LEVELS = [
+  {
+    id: 'pocket',
+    name: 'Pocket Park',
+    subtitle: 'A humble lawn between a dairy and a bus stop',
+    brief: [
+      'The Committee has acquired a rectangle of grass. Residents cut across it to the dairy, the bus stop and the apartments.',
+      'Lay paths so people use them and the lawn survives to day 30. Budget is tight. Watching before you build is free.',
+    ],
+    budget: 14000,
+    tripsPerDay: 170,
+    mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1 },
+    build(b, T) {
+      b.building(62, 53, 16, 10, 'Dairy', '#e7c873');
+      for (const [x, y] of [[30, 20], [52, 13], [72, 31], [38, 46], [82, 46], [17, 28], [60, 40], [44, 30], [86, 22], [9, 54]]) b.tree(x, y);
+      b.gate('Main St', 8, 0, 5, 1, { weight: 1.2 });
+      b.gate('Bus stop', 0, 38, 1, 5, { weight: 1.4, attract: { commuter: 2.5, student: 1.5 }, peaks: [8, 17.4] });
+      b.gate('Apartments', 95, 10, 1, 5, { weight: 1.3 });
+      b.gate('Dairy', 67, 52, 4, 1, { weight: 1.1, attract: { teen: 2, student: 1.5 } });
+      b.gate('Lane', 20, 63, 4, 1, { weight: 0.7 });
+    },
+  },
+  {
+    id: 'station',
+    name: 'Station Forecourt',
+    subtitle: 'Home of the award-winning Serpentine Promenade',
+    brief: [
+      'The forecourt has an award-winning "Serpentine Promenade", designed to encourage mindful movement. In practice it encourages mud.',
+      'Thousands of commuters dash between the station, the buses, the café and the Park & Ride. You can bulldoze the Promenade, but the architect will hear about it.',
+    ],
+    budget: 18000,
+    tripsPerDay: 300,
+    mix: { commuter: 6, student: 2, cyclist: 2, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
+    build(b, T) {
+      b.building(18, 1, 60, 11, 'Train Station', '#c07a5a');
+      b.building(84, 26, 11, 15, 'Café', '#d9a066');
+      b.rect(T.PLAZA, 1, 59, 94, 4);
+      b.label(48, 61, 'BUS INTERCHANGE');
+      b.ring(T.PLAZA, 48, 36, 5, 8.5);
+      b.ellipse(T.WATER, 48, 36, 5.2);
+      // The award-winning path: a lazy sine from the station doors to the buses.
+      const pts = [];
+      for (let y = 13; y <= 59; y++) pts.push([48 + 22 * Math.sin(((y - 13) / 46) * Math.PI * 2.5), y]);
+      b.line(T.PATH, pts, 2);
+      b.label(22, 23, 'Serpentine Promenade (award-winning)');
+      for (let y = 18; y <= 54; y += 9) { b.tree(5, y); b.tree(80, y + 4); }
+      for (const [x, y] of [[30, 48], [66, 46], [62, 22], [34, 18]]) b.tree(x, y);
+      b.gate('Station', 43, 12, 10, 1, { weight: 3, attract: { commuter: 2, cyclist: 1.5 } });
+      b.gate('Bus stop A', 8, 63, 8, 1, { weight: 1.5, attract: { student: 1.5 } });
+      b.gate('Bus stop B', 76, 63, 8, 1, { weight: 1.5 });
+      b.gate('Café', 83, 31, 1, 5, { weight: 0.9, attract: { retiree: 3, parent: 2, commuter: 0.6 } });
+      b.gate('Park & Ride', 0, 24, 1, 7, { weight: 1.2, attract: { commuter: 1.6, cyclist: 0.3 } });
+    },
+  },
+  {
+    id: 'quad',
+    name: 'University Quad',
+    subtitle: 'A perfect square path. Flowerbeds on every diagonal.',
+    brief: [
+      'The Quad was laid out in 1926 with a perimeter path. Nobody has walked the perimeter since 1927.',
+      'The Vice-Chancellor has just planted flowerbeds right across the diagonals. Twelve hundred students have a 9am lecture.',
+    ],
+    budget: 22000,
+    tripsPerDay: 320,
+    mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 1, commuter: 1 },
+    build(b, T) {
+      b.building(30, 1, 36, 10, 'Library', '#a9b6c2');
+      b.building(86, 16, 9, 32, 'Lecture Theatre', '#c9a27e');
+      b.building(1, 18, 9, 26, 'Student Union', '#b9a0c9');
+      b.building(40, 54, 16, 9, 'Café', '#d9a066');
+      b.line(T.PATH, [[16, 16], [80, 16], [80, 48], [16, 48], [16, 16]], 2);
+      b.line(T.PATH, [[48, 12], [48, 16]], 2);
+      b.line(T.PATH, [[11, 30], [16, 30]], 2);
+      b.line(T.PATH, [[85, 32], [80, 32]], 2);
+      b.line(T.PATH, [[48, 53], [48, 48]], 2);
+      b.line(T.PATH, [[17, 62], [17, 48]], 2);
+      b.line(T.PATH, [[77, 62], [77, 48]], 2);
+      for (const [x, y] of [[31, 25], [65, 25], [31, 40], [65, 40]]) b.ellipse(T.FLOWERS, x, y, 6.5, 3.2);
+      b.ring(T.PLAZA, 48, 32, 2, 4);
+      b.building(47, 31, 2, 2, '', '#8d939a', 'statue');
+      b.label(48, 37.5, 'The Founder');
+      for (const [x, y] of [[22, 22], [74, 22], [22, 42], [74, 42], [6, 52], [90, 56], [26, 58], [68, 58], [88, 8], [8, 8]]) b.tree(x, y, 2.3);
+      b.gate('Library', 45, 11, 6, 1, { weight: 1.5 });
+      b.gate('Lecture Theatre', 85, 29, 1, 6, { weight: 1.7, peaks: [9, 11, 14] });
+      b.gate('Student Union', 10, 27, 1, 6, { weight: 1.2, attract: { teen: 2 } });
+      b.gate('Café', 45, 53, 6, 1, { weight: 1, peaks: [12.5], attract: { retiree: 2 } });
+      b.gate('Halls', 14, 63, 6, 1, { weight: 1.4, peaks: [8.5, 21] });
+      b.gate('Bus stop', 74, 63, 6, 1, { weight: 1.2, attract: { commuter: 3 }, peaks: [8.3, 17] });
+    },
+  },
+  {
+    id: 'reserve',
+    name: 'Neighbourhood Reserve',
+    subtitle: 'Duck pond, playground, dogs. So many dogs.',
+    brief: [
+      'A much-loved reserve with a duck pond, a fenced playground, public toilets and a school gate that floods with families twice a day.',
+      'The loop path around the pond is lovely. It just doesn\'t go anywhere anyone needs to go.',
+    ],
+    budget: 20000,
+    tripsPerDay: 230,
+    mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1 },
+    build(b, T) {
+      b.ellipse(T.WATER, 34, 30, 12, 8);
+      b.line(T.PATH, ellipsePts(34, 30, 16.5, 12), 2);
+      b.label(34, 30, 'Duck Pond');
+      b.rect(T.PLAZA, 60, 18, 15, 12);
+      // Playground fence with a gate on each side.
+      b.line(T.FENCE, [[59.5, 22], [59.5, 17.5], [64.5, 17.5]], 1);
+      b.line(T.FENCE, [[69.5, 17.5], [75.5, 17.5], [75.5, 21.5]], 1);
+      b.line(T.FENCE, [[75.5, 25.5], [75.5, 30.5], [70, 30.5]], 1);
+      b.line(T.FENCE, [[65, 30.5], [59.5, 30.5], [59.5, 26]], 1);
+      b.building(80, 40, 6, 5, 'Toilets', '#9fb4a8');
+      for (const [x, y] of [[12, 10], [20, 50], [52, 10], [52, 48], [88, 30], [70, 54], [84, 56], [10, 36], [44, 52], [64, 40], [28, 10], [90, 6]]) b.tree(x, y, 2.8);
+      b.gate('Playground', 65, 22, 5, 3, { weight: 1.3, attract: { parent: 4, teen: 0.3, commuter: 0.1, cyclist: 0 } });
+      b.gate('Toilets', 82, 45, 2, 1, { weight: 0.5 });
+      b.gate('School', 50, 63, 6, 1, { weight: 1.1, peaks: [8.3, 15.1], attract: { parent: 2.5, teen: 2.5, student: 0.4 } });
+      b.gate('Elm St', 20, 0, 5, 1, { weight: 1 });
+      b.gate('Oak Ave', 0, 46, 1, 5, { weight: 1 });
+      b.gate('Bus stop', 95, 10, 1, 5, { weight: 1, attract: { commuter: 3 } });
+      b.gate('Dairy', 8, 63, 5, 1, { weight: 0.8, attract: { teen: 2 } });
+    },
+  },
+  {
+    id: 'sandbox',
+    name: 'Sandbox',
+    subtitle: 'Unlimited budget. No architect. No mercy.',
+    brief: ['An empty lawn, six entrances and a blank cheque. Try a fortress of fences, a maze of hedges, or just do nothing and see what happens.'],
+    budget: 10_000_000,
+    sandbox: true,
+    tripsPerDay: 260,
+    mix: { commuter: 2, retiree: 1, jogger: 1, dogwalker: 1, student: 1, teen: 1, cyclist: 1, parent: 1 },
+    build(b) {
+      for (const [x, y] of [[48, 32], [24, 20], [72, 44]]) b.tree(x, y, 3);
+      b.gate('North', 46, 0, 5, 1);
+      b.gate('South', 46, 63, 5, 1);
+      b.gate('West', 0, 29, 1, 5);
+      b.gate('East', 95, 29, 1, 5);
+      b.gate('NE corner', 88, 0, 5, 1, { weight: 0.8 });
+      b.gate('SW corner', 0, 56, 1, 5, { weight: 0.8 });
+    },
+  },
+];
+
+return { LEVELS };
+})();
+
+const __render = (() => {
+const { W, H, N, T, IS_PAVED, DAY_START, DAY_HOURS, DAY_SECONDS } = __sim;
+const { PERSONAS } = __personas;
+const { mulberry32 } = __rng;
+const SUB = 4;                       // ground texture sub-cells per metre
+const GW = W * SUB, GH = H * SUB;
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+
+// Static noise for the grass texture.
+const NOISE = (() => {
+  const r = mulberry32(42);
+  const cw = Math.ceil(GW / 6) + 2, ch = Math.ceil(GH / 6) + 2;
+  const coarse = Float32Array.from({ length: cw * ch }, () => r());
+  const out = new Float32Array(GW * GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const gx = x / 6, gy = y / 6, x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0;
+    const c = mix(mix(coarse[y0 * cw + x0], coarse[y0 * cw + x0 + 1], fx), mix(coarse[(y0 + 1) * cw + x0], coarse[(y0 + 1) * cw + x0 + 1], fx), fy);
+    out[y * GW + x] = c * 0.65 + r() * 0.35;
+  }
+  return out;
+})();
+
+const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
+
+class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.ground = document.createElement('canvas');
+    this.ground.width = GW; this.ground.height = GH;
+    this.gctx = this.ground.getContext('2d');
+    this.gimg = this.gctx.createImageData(GW, GH);
+    this.heatC = document.createElement('canvas');
+    this.heatC.width = W; this.heatC.height = H;
+    this.hctx = this.heatC.getContext('2d');
+    this.himg = this.hctx.createImageData(W, H);
+    this.staticC = document.createElement('canvas');
+    this.canopyC = document.createElement('canvas');
+    this.staticKey = '';
+    this.s = 10; this.dpr = 1;
+    this.frame = 0;
+  }
+
+  resize(cssW, cssH) {
+    const s = Math.max(3, Math.min(cssW / W, cssH / H));
+    this.s = s;
+    this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const pw = Math.round(W * s * this.dpr), ph = Math.round(H * s * this.dpr);
+    this.canvas.width = pw; this.canvas.height = ph;
+    this.canvas.style.width = `${W * s}px`; this.canvas.style.height = `${H * s}px`;
+    this.staticKey = '';
+  }
+
+  // ------------------------------------------------------------------ ground
+  updateGround(sim) {
+    const d = this.gimg.data, wear = sim.wear;
+    for (let py = 0; py < GH; py++) {
+      const v = (py + 0.5) / SUB - 0.5;
+      const y0 = Math.max(0, Math.min(H - 1, Math.floor(v))), y1 = Math.min(H - 1, y0 + 1), fy = Math.min(1, Math.max(0, v - y0));
+      for (let px = 0; px < GW; px++) {
+        const u = (px + 0.5) / SUB - 0.5;
+        const x0 = Math.max(0, Math.min(W - 1, Math.floor(u))), x1 = Math.min(W - 1, x0 + 1), fx = Math.min(1, Math.max(0, u - x0));
+        const w = mix(mix(wear[y0 * W + x0], wear[y0 * W + x1], fx), mix(wear[y1 * W + x0], wear[y1 * W + x1], fx), fy);
+        const n = NOISE[py * GW + px];
+        const wn = w + (n - 0.5) * 0.24;
+        // lush → dry → dirt → mud
+        let r = mix(74, 110, n), g = mix(132, 168, n), b = mix(56, 74, n);
+        const t1 = smooth(0.16, 0.48, wn), t2 = smooth(0.45, 0.8, wn), t3 = smooth(0.86, 1.02, wn);
+        r = mix(r, 168 + n * 18, t1); g = mix(g, 156 + n * 14, t1); b = mix(b, 96 + n * 10, t1);
+        r = mix(r, 132 + n * 22, t2); g = mix(g, 101 + n * 16, t2); b = mix(b, 66 + n * 12, t2);
+        r = mix(r, 104, t3); g = mix(g, 78, t3); b = mix(b, 54, t3);
+        const o = (py * GW + px) * 4;
+        d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+      }
+    }
+    this.gctx.putImageData(this.gimg, 0, 0);
+  }
+
+  // ------------------------------------------------------------------ static layers
+  buildStatic(sim, showSignRadius) {
+    const key = `${sim.version}|${this.s}|${this.dpr}|${showSignRadius}`;
+    if (key === this.staticKey) return;
+    this.staticKey = key;
+    const s = this.s * this.dpr;
+    for (const c of [this.staticC, this.canopyC]) { c.width = this.canvas.width; c.height = this.canvas.height; }
+    const g = this.staticC.getContext('2d');
+    const { type, health } = sim;
+    const rnd = mulberry32(7);
+
+    this.paintPathMask(g, sim);   // writes raw pixels, so it must come first
+
+    // water
+    for (let i = 0; i < N; i++) if (type[i] === T.WATER) {
+      const x = i % W, y = (i / W) | 0;
+      g.fillStyle = '#3f86a8'; g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
+    }
+    // water edge highlight
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = Math.max(1, s * 0.12);
+    this.edges(g, sim, (t) => t === T.WATER, s);
+
+    // paving: paths come from a blended mask thresholded per pixel, so a staircase of
+    // cells reads as a smooth ribbon with clean diagonal edges. Plazas stay as tiles.
+    for (let i = 0; i < N; i++) {
+      const t = type[i];
+      if (t !== T.PLAZA && t !== T.GATE) continue;
+      const x = i % W, y = (i / W) | 0;
+      g.fillStyle = t === T.PLAZA ? '#cdc4b0' : '#d6cdb8';
+      g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
+      if (t === T.PLAZA && s > 5) {
+        g.strokeStyle = 'rgba(120,108,88,0.18)'; g.lineWidth = 1;
+        g.strokeRect(x * s + 0.5, y * s + 0.5, s - 1, s - 1);
+      }
+    }
+    g.strokeStyle = '#a2967d'; g.lineWidth = Math.max(1, s * 0.1);
+    this.edges(g, sim, (t) => IS_PAVED[t] === 1 || t === T.BUILDING || t === T.WALL, s, (t) => t === T.PLAZA || t === T.GATE);
+
+    // walls
+    for (let i = 0; i < N; i++) if (type[i] === T.WALL) {
+      const x = i % W, y = (i / W) | 0;
+      g.fillStyle = '#857f72'; g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
+      g.fillStyle = '#9c968a'; g.fillRect(x * s, y * s, s + 0.5, s * 0.45);
+    }
+
+    // flowerbeds
+    for (let i = 0; i < N; i++) if (type[i] === T.FLOWERS) {
+      const x = i % W, y = (i / W) | 0;
+      const alive = health[i] > 0.2;
+      g.fillStyle = alive ? '#5d4330' : '#7a5c3f';
+      g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
+      const dots = alive ? 3 : 1;
+      for (let k = 0; k < dots; k++) {
+        g.fillStyle = alive ? FLOWER_COLS[(i * 7 + k * 3) % FLOWER_COLS.length] : '#4f6b33';
+        const fx = (x + 0.2 + rnd() * 0.6) * s, fy = (y + 0.2 + rnd() * 0.6) * s;
+        g.beginPath(); g.arc(fx, fy, s * (alive ? 0.17 : 0.08), 0, 7); g.fill();
+      }
+    }
+
+    // hedges
+    for (let i = 0; i < N; i++) if (type[i] === T.HEDGE && health[i] > 0.15) {
+      const x = i % W, y = (i / W) | 0;
+      g.fillStyle = health[i] > 0.6 ? '#2d5a2a' : '#46703a';
+      g.beginPath(); g.arc((x + 0.5) * s, (y + 0.5) * s, s * 0.68, 0, 7); g.fill();
+    }
+    for (let i = 0; i < N; i++) if (type[i] === T.HEDGE && health[i] > 0.15) {
+      const x = i % W, y = (i / W) | 0;
+      g.fillStyle = 'rgba(160,210,120,0.28)';
+      g.beginPath(); g.arc((x + 0.38) * s, (y + 0.36) * s, s * 0.3, 0, 7); g.fill();
+    }
+
+    // fences: rails between neighbouring fence cells, then posts
+    g.strokeStyle = '#6b4a2b'; g.lineWidth = Math.max(1, s * 0.16); g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < N; i++) if (type[i] === T.FENCE) {
+      const x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || type[ny * W + nx] !== T.FENCE) continue;
+        if (dx && dy && (type[y * W + nx] === T.FENCE || type[ny * W + x] === T.FENCE)) continue;
+        g.moveTo((x + 0.5) * s, (y + 0.5) * s); g.lineTo((nx + 0.5) * s, (ny + 0.5) * s);
+      }
+    }
+    g.stroke();
+    g.fillStyle = '#4e3520';
+    for (let i = 0; i < N; i++) if (type[i] === T.FENCE) {
+      const x = i % W, y = (i / W) | 0;
+      g.fillRect((x + 0.5) * s - s * 0.14, (y + 0.5) * s - s * 0.14, s * 0.28, s * 0.28);
+    }
+
+    // labels painted on the ground
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const l of sim.labels) {
+      g.font = `italic ${Math.max(9, s * 1.05)}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+      g.fillStyle = 'rgba(30,40,25,0.55)';
+      g.fillText(l.text, l.x * s, l.y * s);
+    }
+
+    // buildings
+    for (const b of sim.buildings) this.drawBuilding(g, b, s);
+
+    // trees: trunk shadows here, canopies on their own layer above walkers
+    const c = this.canopyC.getContext('2d');
+    for (const t of sim.trees) {
+      g.fillStyle = 'rgba(20,40,10,0.28)';
+      g.beginPath(); g.ellipse((t.x + 0.9) * s, (t.y + 1.0) * s, t.r * s, t.r * s * 0.8, 0, 0, 7); g.fill();
+      const base = ['#3e7a35', '#4b8a3a', '#356d33'][t.hue];
+      const grad = c.createRadialGradient((t.x - t.r * 0.3) * s, (t.y - t.r * 0.35) * s, t.r * s * 0.1, t.x * s, t.y * s, t.r * s);
+      grad.addColorStop(0, '#79b45a'); grad.addColorStop(0.55, base); grad.addColorStop(1, '#24502a');
+      c.fillStyle = grad; c.globalAlpha = 0.94;
+      c.beginPath(); c.arc(t.x * s, t.y * s, t.r * s, 0, 7); c.fill();
+      c.globalAlpha = 0.22; c.fillStyle = '#c8f0a0';
+      for (let k = 0; k < 4; k++) {
+        const a = k * 1.7 + t.x, rr = t.r * 0.45;
+        c.beginPath(); c.arc((t.x + Math.cos(a) * rr * 0.6) * s, (t.y + Math.sin(a) * rr * 0.6) * s, rr * 0.55 * s, 0, 7); c.fill();
+      }
+      c.globalAlpha = 1;
+    }
+
+    // signs
+    for (const sg of sim.signs) {
+      if (showSignRadius) {
+        g.fillStyle = 'rgba(242,194,48,0.12)'; g.strokeStyle = 'rgba(242,194,48,0.6)'; g.lineWidth = 1;
+        g.setLineDash([4, 4]);
+        g.beginPath(); g.arc(sg.x * s, sg.y * s, 8 * s, 0, 7); g.fill(); g.stroke();
+        g.setLineDash([]);
+      }
+      c.fillStyle = '#5b4026'; c.fillRect(sg.x * s - s * 0.08, sg.y * s - s * 0.2, s * 0.16, s * 0.9);
+      c.fillStyle = '#f7f3e6'; c.strokeStyle = '#7a1f1f'; c.lineWidth = Math.max(1, s * 0.12);
+      const sw = s * 2.2, sh = s * 1.15;
+      c.fillRect(sg.x * s - sw / 2, sg.y * s - s * 1.2, sw, sh); c.strokeRect(sg.x * s - sw / 2, sg.y * s - s * 1.2, sw, sh);
+      if (s > 6) {
+        c.fillStyle = '#7a1f1f'; c.font = `bold ${s * 0.42}px "Atkinson Hyperlegible", sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('KEEP OFF', sg.x * s, sg.y * s - s * 0.85);
+        c.fillText('THE GRASS', sg.x * s, sg.y * s - s * 0.38);
+      }
+    }
+  }
+
+  paintPathMask(g, sim) {
+    const cw = this.staticC.width, ch = this.staticC.height;
+    const img = g.createImageData(cw, ch), d = img.data;
+    const m = new Float32Array(N);
+    for (let i = 0; i < N; i++) m[i] = IS_PAVED[sim.type[i]] ? 1 : 0;
+    const sx = W / cw, sy = H / ch;
+    for (let py = 0; py < ch; py++) {
+      const v = (py + 0.5) * sy - 0.5;
+      const y0 = Math.max(0, Math.floor(v)), y1 = Math.min(H - 1, y0 + 1), fy = Math.min(1, Math.max(0, v - y0));
+      for (let px = 0; px < cw; px++) {
+        const u = (px + 0.5) * sx - 0.5;
+        const x0 = Math.max(0, Math.floor(u)), x1 = Math.min(W - 1, x0 + 1), fx = Math.min(1, Math.max(0, u - x0));
+        const a = m[y0 * W + x0], b = m[y0 * W + x1], c = m[y1 * W + x0], e = m[y1 * W + x1];
+        if (a + b + c + e === 0) continue;
+        const p = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy;
+        if (p < 0.36) continue;
+        const o = (py * cw + px) * 4;
+        if (p < 0.47) { d[o] = 162; d[o + 1] = 150; d[o + 2] = 125; d[o + 3] = 255; }
+        else {
+          const n = NOISE[(Math.floor(v * 4 + 2) % GH) * GW + (Math.floor(u * 4 + 2) % GW)] || 0.5;
+          d[o] = 214 + n * 14; d[o + 1] = 206 + n * 12; d[o + 2] = 188 + n * 10; d[o + 3] = 255;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }
+
+  // Outline the boundary of a region (cells where pred is true) against cells where it is not.
+  edges(g, sim, region, s, drawFor = region) {
+    const { type } = sim;
+    g.beginPath();
+    for (let i = 0; i < N; i++) {
+      if (!drawFor(type[i])) continue;
+      const x = i % W, y = (i / W) | 0;
+      if (y > 0 && !region(type[i - W])) { g.moveTo(x * s, y * s); g.lineTo((x + 1) * s, y * s); }
+      if (y < H - 1 && !region(type[i + W])) { g.moveTo(x * s, (y + 1) * s); g.lineTo((x + 1) * s, (y + 1) * s); }
+      if (x > 0 && !region(type[i - 1])) { g.moveTo(x * s, y * s); g.lineTo(x * s, (y + 1) * s); }
+      if (x < W - 1 && !region(type[i + 1])) { g.moveTo((x + 1) * s, y * s); g.lineTo((x + 1) * s, (y + 1) * s); }
+    }
+    g.stroke();
+  }
+
+  drawBuilding(g, b, s) {
+    const x = b.x * s, y = b.y * s, w = b.w * s, h = b.h * s;
+    if (b.roof === 'statue') {
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x + w / 2 + s * 0.4, y + h / 2 + s * 0.5, w * 0.6, h * 0.5, 0, 0, 7); g.fill();
+      g.fillStyle = '#9aa0a6'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#6d7379'; g.beginPath(); g.arc(x + w / 2, y + h / 2, w * 0.3, 0, 7); g.fill();
+      return;
+    }
+    g.fillStyle = 'rgba(15,30,10,0.3)';
+    g.fillRect(x + s * 0.6, y + s * 0.7, w, h);
+    g.fillStyle = b.color; g.fillRect(x, y, w, h);
+    const inset = Math.min(w, h) * 0.12;
+    g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = Math.max(1, s * 0.12); g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    // ridge
+    g.strokeStyle = 'rgba(0,0,0,0.12)'; g.beginPath();
+    if (w >= h) { g.moveTo(x + inset, y + h / 2); g.lineTo(x + w - inset, y + h / 2); }
+    else { g.moveTo(x + w / 2, y + inset); g.lineTo(x + w / 2, y + h - inset); }
+    g.stroke();
+    if (b.label) {
+      const size = Math.max(10, Math.min(s * 2, (w / b.label.length) * 1.5, h * 0.4));
+      g.save();
+      g.translate(x + w / 2, y + h / 2);
+      if (h > w * 1.6) g.rotate(-Math.PI / 2);
+      g.font = `${size}px "Young Serif", Georgia, serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(30,25,15,0.78)';
+      g.fillText(b.label, 0, 0);
+      g.restore();
+    }
+  }
+
+  // ------------------------------------------------------------------ heatmap
+  updateHeat(sim) {
+    const d = this.himg.data;
+    let max = 1;
+    for (let i = 0; i < N; i++) if (sim.heat[i] > max) max = sim.heat[i];
+    const lm = Math.log1p(max);
+    for (let i = 0; i < N; i++) {
+      const v = Math.log1p(sim.heat[i]) / lm;
+      const o = i * 4;
+      // transparent → violet → magenta → orange → yellow
+      d[o] = mix(90, 255, smooth(0, 0.6, v));
+      d[o + 1] = mix(30, 230, smooth(0.5, 1, v));
+      d[o + 2] = mix(160, 60, smooth(0.2, 0.9, v));
+      d[o + 3] = v < 0.04 ? 0 : 60 + 170 * v;
+    }
+    this.hctx.putImageData(this.himg, 0, 0);
+  }
+
+  // ------------------------------------------------------------------ frame
+  draw(sim, ui) {
+    const ctx = this.ctx, s = this.s * this.dpr;
+    this.frame++;
+    if (this.frame % (ui.speed >= 10 ? 1 : 3) === 1 || ui.forceGround) { this.updateGround(sim); ui.forceGround = false; }
+    this.buildStatic(sim, ui.tool === 'sign');
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.ground, 0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.staticC, 0, 0);
+
+    // water shimmer
+    const tt = performance.now() / 1000;
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let i = 0; i < N; i += 7) if (sim.type[i] === T.WATER) {
+      const x = i % W, y = (i / W) | 0;
+      const a = Math.sin(tt * 1.3 + x * 0.7 + y * 1.1);
+      if (a > 0.6) ctx.fillRect((x + 0.2) * s, (y + 0.5) * s, s * 0.6 * a, Math.max(1, s * 0.08));
+    }
+
+    if (ui.heat) {
+      if (this.frame % 10 === 1) this.updateHeat(sim);
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(this.heatC, 0, 0, this.canvas.width, this.canvas.height);
+      ctx.globalAlpha = 1;
+    }
+
+    // followed walker's route so far
+    if (ui.trail?.length > 1) {
+      ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.22); ctx.setLineDash([s * 0.5, s * 0.45]); ctx.lineCap = 'round';
+      ctx.beginPath();
+      ui.trail.forEach(([x, y], k) => (k ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // walkers
+    for (const w of sim.walkers) this.drawWalker(ctx, w, s, w.id === ui.hoverId);
+
+    ctx.drawImage(this.canopyC, 0, 0);
+
+    // gate pins
+    if (!ui.hideGates) this.drawGates(ctx, sim, s);
+
+    // daylight tint
+    const h = sim.hour();
+    const morning = 1 - smooth(6, 7.6, h), evening = smooth(18.6, 21, h);
+    if (morning > 0) { ctx.fillStyle = `rgba(255,170,120,${0.18 * morning})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
+    if (evening > 0) { ctx.fillStyle = `rgba(40,30,90,${0.3 * evening})`; ctx.fillRect(0, 0, this.canvas.width, this.canvas.height); }
+
+    // brush preview
+    if (ui.preview?.cells?.length) {
+      const ok = ui.preview.ok;
+      for (const i of ui.preview.cells) {
+        const x = i % W, y = (i / W) | 0;
+        ctx.fillStyle = ok.has(i) ? ui.preview.color : 'rgba(200,40,40,0.35)';
+        ctx.fillRect(x * s, y * s, s, s);
+      }
+    }
+
+    // speech bubbles
+    for (const b of ui.bubbles) this.drawBubble(ctx, b, s);
+  }
+
+  drawWalker(ctx, w, s, hover) {
+    const P = PERSONAS[w.persona];
+    const lift = Math.sin(Math.min(1, w.z) * Math.PI) * 0.7 * s;
+    const x = w.x * s, y = w.y * s;
+    const ang = Math.atan2(w.hy, w.hx);
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath(); ctx.ellipse(x + s * 0.15, y + s * 0.2, s * 0.5, s * 0.36, 0, 0, 7); ctx.fill();
+
+    if (P.dog) {
+      const dx = x + Math.cos(w.dogA) * s * 1.3 + w.hx * s * 0.8, dy = y + Math.sin(w.dogA * 1.3) * s * 1.1 + w.hy * s * 0.8;
+      ctx.strokeStyle = 'rgba(40,30,20,0.6)'; ctx.lineWidth = Math.max(1, s * 0.06);
+      ctx.beginPath(); ctx.moveTo(x, y - lift); ctx.lineTo(dx, dy); ctx.stroke();
+      ctx.fillStyle = '#c08a4a';
+      ctx.beginPath(); ctx.ellipse(dx, dy, s * 0.32, s * 0.2, Math.atan2(w.hy, w.hx) + Math.sin(w.dogA) * 0.6, 0, 7); ctx.fill();
+    }
+
+    ctx.save();
+    ctx.translate(x, y - lift);
+    ctx.rotate(ang);
+    if (P.bike) {
+      ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = Math.max(1.2, s * 0.16); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-s * 0.85, 0); ctx.lineTo(s * 0.85, 0); ctx.stroke();
+      ctx.lineWidth = Math.max(1, s * 0.1);
+      ctx.beginPath(); ctx.moveTo(s * 0.5, -s * 0.3); ctx.lineTo(s * 0.5, s * 0.3); ctx.stroke();
+    }
+    if (P.pram) {
+      ctx.fillStyle = '#5a6a7a';
+      ctx.beginPath(); ctx.roundRect(s * 0.4, -s * 0.32, s * 0.75, s * 0.64, s * 0.2); ctx.fill();
+    }
+    ctx.fillStyle = P.color;
+    ctx.beginPath(); ctx.ellipse(0, 0, s * 0.3, s * 0.52, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = Math.max(1, s * 0.06); ctx.stroke();
+    ctx.fillStyle = w.age > 65 ? '#d9d9d9' : (w.id % 3 === 0 ? '#3b2a1e' : w.id % 3 === 1 ? '#7a4f2a' : '#1d1d1d');
+    ctx.beginPath(); ctx.arc(s * 0.05, 0, s * 0.24, 0, 7); ctx.fill();
+    ctx.restore();
+
+    if (hover) {
+      ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.15);
+      ctx.beginPath(); ctx.arc(x, y - lift, s * 1.1, 0, 7); ctx.stroke();
+    }
+  }
+
+  drawGates(ctx, sim, s) {
+    const fs = Math.max(10, Math.min(13, s * 1.2)) * this.dpr;
+    ctx.font = `600 ${fs}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+    ctx.textBaseline = 'middle';
+    for (const g of sim.gates) {
+      let { cx, cy } = g;
+      // push the label inward from the edge of the park
+      const tw = ctx.measureText(g.label).width + fs * 1.1;
+      let lx = cx * s, ly = cy * s;
+      if (cy < 2) ly += fs * 1.3; else if (cy > H - 2) ly -= fs * 1.3;
+      if (cx < 2) lx += tw / 2 + fs * 0.4; else if (cx > W - 2) lx -= tw / 2 + fs * 0.4;
+      lx = Math.max(tw / 2 + 4, Math.min(this.canvas.width - tw / 2 - 4, lx));
+      ctx.fillStyle = 'rgba(23,48,34,0.86)';
+      ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly - fs * 0.75, tw, fs * 1.5, fs * 0.3); ctx.fill();
+      ctx.fillStyle = '#f2c230';
+      ctx.textAlign = 'center';
+      ctx.fillText(g.label, lx, ly + fs * 0.05);
+    }
+  }
+
+  drawBubble(ctx, b, s) {
+    const age = (performance.now() - b.born) / 1000;
+    const a = Math.min(1, age * 5) * Math.min(1, (b.life - age) * 2);
+    if (a <= 0) return;
+    const fs = Math.max(11, Math.min(14, s * 1.25)) * this.dpr;
+    ctx.font = `${fs}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+    const tw = Math.min(ctx.measureText(b.text).width, fs * 18);
+    const pad = fs * 0.55, bw = tw + pad * 2, bh = fs * 1.6;
+    let x = b.x * s, y = b.y * s - s * 1.4 - bh;
+    const bx = Math.max(4, Math.min(this.canvas.width - bw - 4, x - bw / 2));
+    if (y < 4) y = b.y * s + s * 1.4;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(255,253,246,0.96)';
+    ctx.strokeStyle = 'rgba(30,40,25,0.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(bx, y, bw, bh, bh / 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - fs * 0.3, y + bh - 0.5); ctx.lineTo(x, y + bh + fs * 0.45); ctx.lineTo(x + fs * 0.3, y + bh - 0.5); ctx.fill();
+    ctx.fillStyle = '#1d2a1f'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(b.text, bx + pad, y + bh / 2, tw);
+    ctx.globalAlpha = 1;
+  }
+}
+
+
+return { Renderer, DAY_START, DAY_HOURS, DAY_SECONDS };
+})();
+
+const __report = (() => {
+const { N, T } = __sim;
+const pct = (v) => `${Math.round(v * 100)}%`;
+
+// Share of lawn that is visibly worn (dirt or trodden bare).
+function wornShare(sim) {
+  let grass = 0, worn = 0;
+  for (let i = 0; i < N; i++) {
+    if (sim.type[i] !== T.GRASS) continue;
+    grass++;
+    if (sim.wear[i] >= 0.4) worn++;
+  }
+  return grass ? worn / grass : 0;
+}
+
+// Lawn condition as the Committee sees it: a few scars across the middle of a lawn
+// ruin it far out of proportion to their area, and paving over it doesn't count as lawn.
+function lawnHealth(sim) {
+  const green = sim.countGreen() / Math.max(1, sim.initialGreen);
+  return Math.max(0, 1 - wornShare(sim) * 2.6) * Math.min(1, green / 0.8);
+}
+
+function recentDays(sim, n = 7) {
+  const days = sim.days.slice(-n);
+  if (!days.length || sim.today.trips > 40) days.push(sim.today);
+  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0 };
+  for (const d of days) for (const k in agg) agg[k] += d[k];
+  return agg;
+}
+
+// The Parks Committee's day-30 inspection.
+function inspect(sim) {
+  const R = recentDays(sim);
+  const happiness = R.trips ? R.satSum / R.trips : 0;
+  const pathUse = R.onPath + R.onGrass > 0 ? R.onPath / (R.onPath + R.onGrass) : 0;
+  const worn = wornShare(sim);
+  const healthy = 1 - worn;
+  const green = sim.countGreen() / Math.max(1, sim.initialGreen);
+  const lawn = lawnHealth(sim);
+  const sandbox = !!sim.level.sandbox;
+  const budgetLeft = sandbox ? 0 : Math.max(0, sim.remaining / sim.budget);
+  const incidents = sim.totals.flowersLost + sim.totals.hedgeBreaches * 2;
+
+  const wHappy = 0.42, wLawn = 0.3, wPath = 0.16, wBudget = sandbox ? 0 : 0.12;
+  const raw = (wHappy * happiness + wLawn * lawn + wPath * pathUse + wBudget * budgetLeft) / (wHappy + wLawn + wPath + wBudget);
+  const score = Math.max(0, Math.min(100, Math.round(raw * 100 - Math.min(8, incidents * 0.25))));
+  const grade = score >= 87 ? 'A+' : score >= 78 ? 'A' : score >= 68 ? 'B' : score >= 58 ? 'C' : score >= 48 ? 'D' : 'F';
+
+  const headline = {
+    'A+': 'The Committee is moved. A small brass plaque is being commissioned in your honour.',
+    A: 'Exemplary. The Mayor walked across it without noticing, which is the highest praise a path can get.',
+    B: 'Solid work. Some muddy patches, but nobody has written to the newspaper.',
+    C: 'Adequate, in the way most council projects are adequate.',
+    D: 'The Committee has questions. Many questions. Some of them are shouted.',
+    F: 'The park has been unofficially renamed "The Bog". There is a Facebook group.',
+  }[grade];
+
+  const notes = [];
+  const grassM = Math.round(R.onGrass), pathM = Math.round(R.onPath);
+  if (worn > 0.12) notes.push(`${pct(worn)} of the lawn has been worn to dirt. Locals now refer to it as "the trail network".`);
+  else if (worn < 0.03) notes.push('The lawn is nearly unmarked. The groundskeeper wept with joy.');
+  if (pathUse < 0.5) notes.push(`Your paths are mostly decorative: people walked ${grassM.toLocaleString()} m on grass and ${pathM.toLocaleString()} m on paving over the last week.`);
+  else if (pathUse > 0.85) notes.push(`${pct(pathUse)} of all walking happened on paving. The paths go where people go.`);
+  if (happiness < 0.65) notes.push(`Public satisfaction is ${pct(happiness)}. Complaints come mostly from people with prams, bikes and hips.`);
+  else if (happiness > 0.85) notes.push(`Public satisfaction is ${pct(happiness)}. Even the retirees are happy, which has never happened before.`);
+  if (green < 0.75) notes.push(`You paved ${pct(1 - green)} of the green space. The Committee asked for a park, not a car park.`);
+  if (sim.totals.hops > 40) notes.push(`${sim.totals.hops} fence hops recorded. Your fence is now a popular fitness attraction.`);
+  if (sim.totals.flowersLost > 0) notes.push(`${sim.totals.flowersLost} m² of flowerbed trampled. The petunias did not die in vain. Actually, they did.`);
+  if (sim.totals.hedgeBreaches > 0) notes.push(`${sim.totals.hedgeBreaches} holes forced through hedges. Every one is now a well-worn shortcut.`);
+  if (sim.totals.signs > 2) notes.push(`${sim.totals.signs} "Keep off the grass" signs installed. Teenagers have reportedly started walking toward them on purpose.`);
+  if (!sandbox && budgetLeft > 0.6 && score >= 68) notes.push(`Came in ${pct(budgetLeft)} under budget. Finance is suspicious.`);
+  if (!sandbox && budgetLeft < 0.03) notes.push('Every last dollar spent. Finance would like a word.');
+  if (sim.totals.pavedTrails) notes.push('You watched where people walked and paved it. The textbook move, and the Committee noticed.');
+
+  return {
+    score, grade, headline, notes,
+    metrics: [
+      { key: 'happiness', label: 'Public satisfaction', value: happiness, weight: wHappy },
+      { key: 'lawn', label: 'Lawn condition', value: lawn, weight: wLawn },
+      { key: 'path', label: 'Paths actually used', value: pathUse, weight: wPath },
+      ...(sandbox ? [] : [{ key: 'budget', label: 'Budget left', value: budgetLeft, weight: wBudget }]),
+    ],
+    achievements: achievements(sim, { healthy, pathUse, happiness, grade }),
+  };
+}
+
+function achievements(sim, m) {
+  const a = [];
+  const t = sim.totals;
+  if (t.pavedTrails) a.push(['Pave the Cowpaths', 'Paved the trails people had already worn in.']);
+  if (t.hops >= 100) a.push(['Parkour Park', '100+ fence hops.']);
+  if (t.flowersLost >= 25) a.push(['Petunia Massacre', '25 m² of flowers trampled.']);
+  if (m.healthy < 0.75) a.push(['The Mud Years', 'A quarter of the lawn is dirt.']);
+  if (t.paved === 0 && t.fenced === 0 && !sim.level.sandbox) a.push(['Laissez-faire', 'Built nothing at all. Bold.']);
+  if (t.signs >= 5) a.push(['Sign Language', 'Installed five or more "Keep off the grass" signs.']);
+  if (m.grade === 'A+') a.push(['Desire Fulfilled', 'Scored an A+.']);
+  return a;
+}
+
+return { wornShare, lawnHealth, recentDays, inspect, achievements };
+})();
+
+const __main = (() => {
+const { Sim, W, H, N, T, PRICES, DAY_START, DAY_HOURS, DAY_SECONDS, INSPECTION_DAY } = __sim;
+const { LEVELS } = __levels;
+const { PERSONAS } = __personas;
+const { Renderer } = __render;
+const { inspect, lawnHealth } = __report;
+const SIM_RATE = 6;              // sim-seconds per real second at 1×
+const $ = (id) => document.getElementById(id);
+const money = (v) => (v >= 1e6 ? '∞' : `$${Math.round(v).toLocaleString('en-NZ')}`);
+
+// ------------------------------------------------------------------ tools
+const ICONS = {
+  inspect: '<path d="M6 3l12 9-5.5 1.2L16 19l-2.4 1.2-3-5.8L6 18z" fill="currentColor"/>',
+  path: '<rect x="3" y="3" width="8" height="8" rx="1" fill="#dcd4c2"/><rect x="13" y="3" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="3" y="13" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="13" y="13" width="8" height="8" rx="1" fill="#dcd4c2"/>',
+  fence: '<g fill="#b98a5a"><rect x="4" y="4" width="3" height="17"/><rect x="10.5" y="4" width="3" height="17"/><rect x="17" y="4" width="3" height="17"/><rect x="2" y="8" width="20" height="2.4"/><rect x="2" y="14" width="20" height="2.4"/></g>',
+  hedge: '<g fill="#5e9a4a"><circle cx="7" cy="14" r="5"/><circle cx="17" cy="14" r="5"/><circle cx="12" cy="10" r="6"/></g><circle cx="10" cy="8" r="2" fill="#8fd47a"/>',
+  flowers: '<g fill="#f06aa0"><circle cx="12" cy="6.5" r="3"/><circle cx="17.5" cy="11" r="3"/><circle cx="6.5" cy="11" r="3"/><circle cx="9" cy="16.5" r="3"/><circle cx="15" cy="16.5" r="3"/></g><circle cx="12" cy="12" r="2.6" fill="#ffd23f"/>',
+  sign: '<rect x="11" y="10" width="2.4" height="12" fill="#b98a5a"/><rect x="3" y="3" width="18" height="10" rx="1" fill="#f7f3e6" stroke="#c0392b" stroke-width="1.6"/><path d="M6 8h12" stroke="#c0392b" stroke-width="1.6"/>',
+  turf: '<path d="M3 20h18M6 20c0-5 1-8 3-11M10 20c0-6 .5-9 2-13M14 20c0-5 1-8 3-10M18 20c0-3 .5-5 2-7" stroke="#8fd47a" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  bulldoze: '<path d="M4 18h12l3-6h-6l-1-4H6z" fill="#f2c230"/><circle cx="7" cy="19" r="2.2" fill="#e8eedd"/><circle cx="14" cy="19" r="2.2" fill="#e8eedd"/><path d="M19 12l3 6" stroke="#f2c230" stroke-width="2"/>',
+};
+const TOOLS = [
+  { id: 'inspect', name: 'Look', key: '1' },
+  { id: 'path', name: 'Path', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
+  { id: 'fence', name: 'Fence', key: '3', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
+  { id: 'hedge', name: 'Hedge', key: '4', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
+  { id: 'flowers', name: 'Flowerbed', key: '5', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
+  { id: 'sign', name: '"Keep off" sign', key: '6', unit: '' },
+  { id: 'turf', name: 'Re-turf', key: '7', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
+  { id: 'bulldoze', name: 'Bulldoze', key: '8', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
+];
+const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
+
+const TIPS = [
+  'Watch first: people show you where the paths should go.',
+  'Commuters cut corners first. Everyone else follows the mud.',
+  'Prams, bikes and retirees hate grass. Commuters hate detours.',
+  'A fence across a desire line is just a hurdle with extra steps.',
+  'Flowerbeds on a desire line do not survive.',
+  'Turn on the heatmap (H) to see where the footfall goes.',
+  '"Pave worn trails" turns the mud people made into proper paths.',
+  'Untrodden dirt grows back in about two weeks.',
+];
+
+// ------------------------------------------------------------------ state
+const ui = {
+  tool: 'inspect', brush: 2, mode: 'line', speed: 1, prevSpeed: 1, heat: false,
+  bubbles: [], preview: null, hoverId: 0, forceGround: true, followId: 0, trail: [], trailAt: 0,
+};
+let sim = null, levelIdx = 0, renderer = null, acc = 0, last = performance.now();
+let drag = null, modal = false, hintTimer = 0, hintUntil = 0, tipIdx = 0;
+let subs = [], history = { lawn: [], happy: [] };
+
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('desire-lines:v1') || '{}'); } catch { return {}; } },
+  set(v) { try { localStorage.setItem('desire-lines:v1', JSON.stringify(v)); } catch { /* storage unavailable */ } },
+};
+const GRADE_RANK = { 'A+': 6, A: 5, B: 4, C: 3, D: 2, F: 1 };
+
+// ------------------------------------------------------------------ title screen
+let titleSim = null, titleRenderer = null;
+function buildTitle() {
+  const best = store.get();
+  const cards = $('level-cards');
+  cards.innerHTML = '';
+  LEVELS.forEach((lvl, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'level-card'; b.id = `level-${lvl.id}`;
+    const g = best[lvl.id];
+    b.innerHTML = `<h3>${lvl.name}</h3><span class="badge ${g ? '' : 'none'}">${g || 'new'}</span>
+      <p>${lvl.subtitle}</p><span class="lc-meta">${lvl.sandbox ? 'Unlimited budget' : `Budget ${money(lvl.budget)}`} · ${lvl.tripsPerDay} walkers a day</span>`;
+    b.addEventListener('click', () => showBrief(i));
+    cards.appendChild(b);
+  });
+  if (!titleSim) {
+    titleSim = new Sim({
+      id: 'title', budget: 0, tripsPerDay: 420, mix: { commuter: 3, student: 2, dogwalker: 1, jogger: 1, teen: 1 },
+      build(b) {
+        for (const [x, y] of [[60, 20], [80, 40], [70, 52], [88, 14]]) b.tree(x, y, 3);
+        b.gate('a', 30, 0, 6, 1); b.gate('b', 95, 30, 1, 6); b.gate('c', 62, 63, 6, 1); b.gate('d', 0, 50, 1, 6); b.gate('e', 95, 58, 1, 5);
+      },
+    }, 99);
+    for (let k = 0; k < 700; k++) { titleSim.step(0.25); if (k % 20 === 0) { titleSim.tick++; titleSim.refreshFields(2); } }
+    titleRenderer = new Renderer($('title-bg'));
+  }
+  sizeTitle();
+}
+function sizeTitle() {
+  if (!titleRenderer) return;
+  const s = Math.max(window.innerWidth / W, window.innerHeight / H);
+  titleRenderer.resize(W * s, H * s);
+}
+
+// ------------------------------------------------------------------ briefing & start
+function showBrief(i) {
+  levelIdx = i;
+  const lvl = LEVELS[i];
+  $('brief-title').textContent = lvl.name;
+  $('brief-body').innerHTML = lvl.brief.map((p) => `<p>${p}</p>`).join('');
+  $('brief-facts').innerHTML = `
+    <div><dt>Budget</dt><dd>${lvl.sandbox ? 'Unlimited' : money(lvl.budget)}</dd></div>
+    <div><dt>Footfall</dt><dd>${lvl.tripsPerDay}/day</dd></div>
+    <div><dt>Inspection</dt><dd>Day ${INSPECTION_DAY}</dd></div>`;
+  $('brief').hidden = false;
+  $('brief-go').focus();
+}
+
+function startLevel(i) {
+  levelIdx = i;
+  sim = new Sim(LEVELS[i], (Date.now() % 100000) + i);
+  subs = []; history = { lawn: [], happy: [] };
+  ui.bubbles = []; ui.forceGround = true; ui.preview = null; ui.followId = 0; ui.trail = [];
+  acc = 0;
+  $('feed').innerHTML = ''; $('feed-empty').hidden = false; $('sub-count').textContent = '0';
+  $('level-name').textContent = LEVELS[i].name;
+  $('title-screen').hidden = true; $('brief').hidden = true; $('report').hidden = true;
+  modal = false;
+  setTool('inspect');
+  setSpeed(1);
+  onResize();
+  hint('The park is open. Watch where people walk, then pick a tool and drag on the lawn.', 9000);
+  updateHud(true);
+}
+
+function goHome() {
+  sim = null; modal = false;
+  $('report').hidden = true; $('brief').hidden = true;
+  $('title-screen').hidden = false;
+  buildTitle();
+}
+
+// ------------------------------------------------------------------ toolbar
+function buildTools() {
+  const list = $('tool-list');
+  for (const t of TOOLS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tool'; b.id = `tool-${t.id}`; b.dataset.tool = t.id;
+    b.title = `${t.name} (${t.key})`;
+    const price = PRICES[t.id] != null ? `$${PRICES[t.id]}${t.unit}` : '';
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[t.id]}</svg><span class="tool-name">${t.name}</span><span class="tool-price">${price}</span>`;
+    b.addEventListener('click', () => setTool(t.id));
+    list.appendChild(b);
+  }
+}
+
+function setTool(id) {
+  ui.tool = id; drag = null; ui.preview = null;
+  document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
+  const t = toolById[id];
+  const brushable = ['path', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  $('brush-seg').classList.toggle('disabled', !brushable);
+  $('mode-seg').classList.toggle('disabled', !t.line);
+  $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
+  $('tooltip').hidden = true;
+  const hints = {
+    path: 'Drag to lay a path. People take it if it goes their way.',
+    fence: 'Drag to build a fence. Most people walk around it. Not all.',
+    hedge: 'Hedges are cheaper than fences, until someone pushes through.',
+    flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
+    sign: 'Click the lawn to place a sign. Careful people obey it. Teenagers take it as a dare.',
+    turf: 'Paint over worn patches to re-turf them. People will wear them in again if it is their route.',
+    bulldoze: `Drag over things you built for a 50% refund. Removing existing features costs $${PRICES.bulldoze}/m².`,
+  };
+  if (hints[id]) hint(hints[id], 5000);
+}
+
+function setSpeed(v) {
+  if (v === 0 && ui.speed !== 0) ui.prevSpeed = ui.speed;
+  ui.speed = v;
+  document.querySelectorAll('.speed button').forEach((b) => b.classList.toggle('on', +b.dataset.speed === v));
+}
+
+function setSeg(sel, attr, val) {
+  document.querySelectorAll(`${sel} button`).forEach((b) => b.classList.toggle('on', b.dataset[attr] === String(val)));
+}
+
+// ------------------------------------------------------------------ hints & toasts
+function hint(text, ms = 4000) { $('hint').textContent = text; hintUntil = performance.now() + ms; }
+function tickHint(now) {
+  if (now > hintUntil && sim && !drag) {
+    if (now - hintTimer > 14000) { hintTimer = now; hint(TIPS[tipIdx++ % TIPS.length], 7000); }
+    else if (now > hintUntil) $('hint').textContent = '';
+  }
+}
+function toast(title, body, tone = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${tone}`;
+  el.innerHTML = `<b>${title}</b>${body}`;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.classList.add('out'), 5200);
+  setTimeout(() => el.remove(), 5700);
+}
+
+// ------------------------------------------------------------------ geometry for brushes
+function cellsAlong(a, b, width) {
+  const set = new Set();
+  const r = width / 2;
+  const L = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.max(1, Math.ceil(L * 3));
+  for (let k = 0; k <= steps; k++) {
+    const px = a.x + ((b.x - a.x) * k) / steps, py = a.y + ((b.y - a.y) * k) / steps;
+    for (let y = Math.floor(py - r); y <= Math.floor(py + r); y++)
+      for (let x = Math.floor(px - r); x <= Math.floor(px + r); x++) {
+        if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+        if (width === 1 ? (x === Math.floor(px) && y === Math.floor(py)) : (x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2 <= r * r + 0.15) set.add(y * W + x);
+      }
+  }
+  return [...set];
+}
+// Snap a straight line to 0/45/90° when within a few degrees, so tidy paths are easy.
+function snapLine(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, ang = Math.atan2(dy, dx), L = Math.hypot(dx, dy);
+  const step = Math.PI / 4, snapped = Math.round(ang / step) * step;
+  if (Math.abs(snapped - ang) < 0.06) return { x: a.x + Math.cos(snapped) * L, y: a.y + Math.sin(snapped) * L };
+  return b;
+}
+
+function setPreview(cells, tool) {
+  const ok = new Set(cells.filter((i) => sim.canBuild(tool, i)));
+  const q = sim.quote(tool, cells);
+  ui.preview = { cells, ok, color: toolById[tool].color, cost: q.total };
+}
+
+// ------------------------------------------------------------------ pointer
+function cellAt(e) {
+  const r = $('view').getBoundingClientRect();
+  return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, px: e.clientX - r.left, py: e.clientY - r.top };
+}
+
+function onDown(e) {
+  if (!sim || modal) return;
+  const c = cellAt(e);
+  const t = ui.tool;
+  if (t === 'inspect') {
+    // Click a walker to follow them and trace the route they really take.
+    let best = null, bd = 1.8;
+    for (const w of sim.walkers) { const d = Math.hypot(w.x - c.x, w.y - c.y); if (d < bd) { bd = d; best = w; } }
+    ui.followId = best ? best.id : 0;
+    ui.trail = best ? [[best.x, best.y]] : [];
+    if (best) hint(`Following a ${PERSONAS[best.persona].label.toLowerCase()} to the ${sim.gates[best.dest].label}. Click empty lawn to stop.`, 4000);
+    return;
+  }
+  $('view').setPointerCapture(e.pointerId);
+  if (t === 'sign') {
+    const x = Math.floor(c.x), y = Math.floor(c.y);
+    const r = sim.placeSign(x, y);
+    if (!r.ok) hint(r.reason, 2500); else hint('Sign installed. Results may vary.', 2500);
+    return;
+  }
+  if (toolById[t].line && ui.mode === 'line') drag = { a: c, b: c, line: true, spent: 0, n: 0 };
+  else { drag = { a: c, b: c, line: false, spent: 0, n: 0 }; applyFree(c, c); }
+}
+
+function onMove(e) {
+  if (!sim) return;
+  const c = cellAt(e);
+  const t = ui.tool;
+  if (t === 'inspect') { inspectHover(c); return; }
+  $('tooltip').hidden = true;
+  if (t === 'sign') { ui.preview = null; return; }
+  if (drag?.line) {
+    drag.b = e.shiftKey ? c : snapLine(drag.a, c);
+    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    setPreview(cells, t);
+    const len = Math.hypot(drag.b.x - drag.a.x, drag.b.y - drag.a.y);
+    showCost(c, `${Math.round(len)} m · ${ui.preview.cost < 0 ? `+${money(-ui.preview.cost)} refund` : money(ui.preview.cost)}`, ui.preview.cost > sim.remaining);
+  } else if (drag) {
+    applyFree(drag.b, c); drag.b = c;
+    showCost(c, drag.spent < 0 ? `+${money(-drag.spent)} refund` : money(drag.spent), false);
+  } else {
+    setPreview(cellsAlong(c, c, ui.brush), t);
+  }
+}
+
+function onUp() {
+  if (!drag || !sim) return;
+  if (drag.line) {
+    const cells = cellsAlong(drag.a, drag.b, ui.brush);
+    const r = sim.build(ui.tool, cells);
+    report(r);
+  } else {
+    report({ spent: drag.spent, n: drag.n, short: drag.short });
+  }
+  drag = null; ui.preview = null; $('tooltip').hidden = true;
+  ui.forceGround = true;
+}
+
+function applyFree(a, b) {
+  const r = sim.build(ui.tool, cellsAlong(a, b, ui.brush));
+  drag.spent += r.spent; drag.n += r.n; drag.short = drag.short || r.short;
+  if (r.n) ui.forceGround = true;
+  if (ui.tool === 'bulldoze' && sim.removeSignNear(b.x, b.y)) hint('Sign removed. Half refunded.', 2000);
+}
+
+function report(r) {
+  const name = { path: 'path', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
+  if (r.n) hint(`${r.n} m² of ${name} · ${r.spent < 0 ? `${money(-r.spent)} refunded` : money(r.spent)}`, 2600);
+  if (r.short) toast('Over budget', 'The Committee has declined to fund the rest. Bulldoze something for a refund, or build smarter.', 'warn');
+  updateHud(true);
+}
+
+function showCost(c, text, bad) {
+  const tt = $('tooltip');
+  tt.hidden = false;
+  tt.innerHTML = `<b style="color:${bad ? '#b8322a' : 'inherit'}">${text}</b>`;
+  placeTip(c);
+}
+function placeTip(c) {
+  const tt = $('tooltip'), stage = $('stage').getBoundingClientRect(), view = $('view').getBoundingClientRect();
+  let x = view.left - stage.left + c.px + 16, y = view.top - stage.top + c.py + 16;
+  if (x + tt.offsetWidth > stage.width - 8) x -= tt.offsetWidth + 32;
+  if (y + tt.offsetHeight > stage.height - 8) y -= tt.offsetHeight + 32;
+  tt.style.left = `${x}px`; tt.style.top = `${y}px`;
+}
+
+function inspectHover(c) {
+  let best = null, bd = 1.6;
+  for (const w of sim.walkers) { const d = Math.hypot(w.x - c.x, w.y - c.y); if (d < bd) { bd = d; best = w; } }
+  const tt = $('tooltip');
+  ui.hoverId = best ? best.id : 0;
+  if (best) {
+    const P = PERSONAS[best.persona];
+    const grass = Math.round(best.onGrass), walked = Math.round(best.walked);
+    tt.innerHTML = `<b><span class="dot" style="background:${P.color}"></span> ${P.label}, ${best.age}</b><br>
+      ${sim.gates[best.origin].label} → <b>${sim.gates[best.dest].label}</b><br>
+      <span class="tt-sub">Walked ${walked} m${walked ? `, ${grass} m of it on grass` : ''}${best.hops ? ` · hopped ${best.hops} fence${best.hops > 1 ? 's' : ''}` : ''}</span>`;
+  } else {
+    const x = Math.floor(c.x), y = Math.floor(c.y);
+    if (x < 0 || y < 0 || x >= W || y >= H) { tt.hidden = true; return; }
+    const i = y * W + x, t = sim.type[i];
+    const wear = Math.round(sim.wear[i] * 100);
+    const label = {
+      [T.GRASS]: wear > 60 ? `Bare dirt · ${wear}% worn` : wear > 20 ? `Trodden lawn · ${wear}% worn` : 'Healthy lawn',
+      [T.PATH]: sim.owned[i] ? 'Path (yours)' : 'Path (existing)',
+      [T.PLAZA]: 'Paving', [T.GATE]: `Entrance: ${sim.gates[sim.gateOf[i] - 1]?.label ?? ''}`,
+      [T.WATER]: 'Water. Nobody walks here. Yet.', [T.FENCE]: 'Fence', [T.WALL]: 'Boundary wall',
+      [T.HEDGE]: sim.health[i] > 0.15 ? `Hedge · ${Math.round(sim.health[i] * 100)}% intact` : 'Hole in the hedge',
+      [T.FLOWERS]: sim.health[i] > 0.2 ? `Flowerbed · ${Math.round(sim.health[i] * 100)}% alive` : 'Trampled flowerbed',
+      [T.BUILDING]: 'Building', [T.TREE]: 'Tree',
+    }[t];
+    tt.innerHTML = `<b>${label}</b>`;
+  }
+  tt.hidden = false;
+  placeTip(c);
+}
+
+// ------------------------------------------------------------------ actions
+function paveQuote() {
+  const cells = sim.trailCells(0.5);
+  if (cells.length < 6) { hint('No worn trails yet. Let people walk for a few days first.', 3500); return; }
+  const q = sim.quote('path', cells);
+  const afford = Math.min(cells.length, Math.floor(sim.remaining / PRICES.path));
+  $('pave-text').textContent = afford < cells.length
+    ? `${cells.length} m² of trail is worn in. You can afford ${afford} m² (the most-worn first) for ${money(afford * PRICES.path)}.`
+    : `Pave ${cells.length} m² of worn trail for ${money(q.total)}?`;
+  $('pave-confirm').hidden = false;
+  $('pave-btn').hidden = true;
+}
+function paveConfirm(yes) {
+  $('pave-confirm').hidden = true; $('pave-btn').hidden = false;
+  if (!yes || !sim) return;
+  const r = sim.build('path', sim.trailCells(0.5));
+  if (r.n >= 20 && !sim.totals.pavedTrails) {
+    sim.totals.pavedTrails = true;
+    toast('Pave the Cowpaths', 'You built the paths people had already chosen. Planners have been told to do this since the 1960s.');
+  }
+  ui.forceGround = true;
+  report({ ...r });
+}
+
+function openReport(interim) {
+  if (!sim) return;
+  modal = true;
+  const R = inspect(sim);
+  const lvl = LEVELS[levelIdx];
+  $('report-head').textContent = interim ? `INTERIM INSPECTION · Day ${sim.day}` : `INSPECTION REPORT · Day ${INSPECTION_DAY}`;
+  $('report-title').textContent = lvl.name;
+  $('report-grade').textContent = R.grade;
+  $('report-grade').style.animation = 'none'; void $('report-grade').offsetWidth; $('report-grade').style.animation = '';
+  $('report-headline').textContent = R.headline;
+  $('report-metrics').innerHTML = R.metrics.map((m) => `<div class="metric"><span>${m.label}</span><span class="metric-bar"><i style="width:${Math.round(m.value * 100)}%"></i></span><b>${Math.round(m.value * 100)}%</b></div>`).join('')
+    + `<div class="metric"><span><b style="text-align:left">Overall score</b></span><span></span><b>${R.score}</b></div>`;
+  $('report-notes').innerHTML = R.notes.map((n) => `<li>${n}</li>`).join('');
+  $('report-achv').innerHTML = R.achievements.map(([t, d]) => `<span title="${d}">${t}</span>`).join('');
+  const picks = [];
+  if (subs.length) {
+    const sorted = [...subs].sort((a, b) => a.stars - b.stars);
+    picks.push(sorted[0]);
+    if (sorted.length > 2) picks.push(sorted[sorted.length - 1]);
+    if (sorted.length > 4) picks.push(sorted[Math.floor(sorted.length / 2)]);
+  }
+  $('report-subs').innerHTML = picks.map((s) => `<blockquote>"${s.text}"<cite>Submission #${String(s.no).padStart(4, '0')} · ${s.who}</cite></blockquote>`).join('');
+  $('report-next').hidden = levelIdx >= LEVELS.length - 1;
+  $('report-keep').textContent = interim ? 'Back to the park' : 'Keep watching';
+  $('report').hidden = false;
+  $('report-next').hidden ? $('report-retry').focus() : $('report-next').focus();
+  if (!interim || sim.day > INSPECTION_DAY) {
+    const best = store.get();
+    if (!best[lvl.id] || GRADE_RANK[R.grade] > GRADE_RANK[best[lvl.id]]) { best[lvl.id] = R.grade; store.set(best); }
+  }
+  ui.lastReport = { R, lvl };
+}
+
+async function copyResult() {
+  const { R, lvl } = ui.lastReport || {};
+  if (!R) return;
+  const text = `Desire Lines · ${lvl.name}: grade ${R.grade} (${R.score}/100). ` + R.metrics.map((m) => `${m.label} ${Math.round(m.value * 100)}%`).join(', ') + '.';
+  try { await navigator.clipboard.writeText(text); $('report-copy').textContent = 'Copied'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); $('report-copy').textContent = 'Copied'; } catch { $('report-copy').textContent = 'Select & copy'; }
+    ta.remove();
+  }
+  setTimeout(() => { $('report-copy').textContent = 'Copy result'; }, 2000);
+}
+
+// ------------------------------------------------------------------ events from the sim
+function handleEvents() {
+  for (const e of sim.drainEvents()) {
+    if (e.kind === 'say') {
+      if (ui.speed > 4 || ui.bubbles.length >= 4) continue;
+      const w = sim.walkers.find((x) => x.id === e.id);
+      if (!w) continue;
+      ui.bubbles.push({ id: e.id, text: e.text, x: w.x, y: w.y, born: performance.now(), life: 3.2 });
+    } else if (e.kind === 'submission') {
+      addSubmission(e);
+    } else if (e.kind === 'toast') {
+      toast(e.title, e.body, e.tone === 'warn' ? 'warn' : '');
+    } else if (e.kind === 'day') {
+      history.lawn.push(lawnHealth(sim));
+      const d = sim.days[sim.days.length - 1];
+      history.happy.push(d.trips ? d.satSum / d.trips : 0);
+      if (e.day === 3 && sim.totals.paved === 0 && !LEVELS[levelIdx].sandbox) hint('Trails are forming. Try "Pave worn trails", or draw your own paths.', 7000);
+    } else if (e.kind === 'inspection') {
+      setSpeed(0);
+      openReport(false);
+    }
+  }
+}
+
+function addSubmission(s) {
+  subs.push(s);
+  if (subs.length > 400) subs.shift();
+  const li = document.createElement('li');
+  li.className = 'sub';
+  const P = PERSONAS[s.persona];
+  const hh = Math.floor(s.hour), mm = Math.floor((s.hour - hh) * 60);
+  li.innerHTML = `<div class="sub-meta"><span>#${String(s.no).padStart(4, '0')}</span><span>Day ${s.day}, ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span></div>
+    <div class="sub-who"><span class="dot" style="background:${P.color}"></span>${s.who}</div>
+    <div>${s.text}</div>
+    <div class="stars" aria-label="${s.stars} of 5 stars">${'★'.repeat(s.stars)}<span class="off">${'★'.repeat(5 - s.stars)}</span></div>`;
+  const feed = $('feed');
+  feed.prepend(li);
+  while (feed.children.length > 40) feed.lastChild.remove();
+  $('feed-empty').hidden = true;
+  $('sub-count').textContent = String(s.no);
+}
+
+// ------------------------------------------------------------------ HUD
+let hudAt = 0;
+function updateHud(force) {
+  const now = performance.now();
+  if (!sim || (!force && now - hudAt < 200)) return;
+  hudAt = now;
+  const h = sim.hour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  $('day').textContent = String(sim.day);
+  $('day-sub').textContent = sim.day <= INSPECTION_DAY ? `of ${INSPECTION_DAY}` : 'inspected';
+  $('clock').textContent = `${String(hh).padStart(2, '0')}:${String(Math.floor(mm / 10) * 10).padStart(2, '0')}`;
+  const b = $('budget');
+  b.textContent = money(sim.remaining);
+  b.classList.toggle('low', !LEVELS[levelIdx].sandbox && sim.remaining < sim.budget * 0.1);
+
+  const lawn = lawnHealth(sim);
+  setVital('v-lawn', lawn, 0.6, 0.85);
+  const d = sim.today.trips > 15 ? sim.today : sim.days[sim.days.length - 1];
+  if (d && d.trips) {
+    setVital('v-happy', d.satSum / d.trips, 0.6, 0.85);
+    setVital('v-path', d.onPath / Math.max(1, d.onPath + d.onGrass), 0.5, 0.85);
+  }
+  $('v-incidents').textContent = `${sim.totals.hops} · ${sim.totals.flowersLost} · ${sim.totals.hedgeBreaches}`;
+  spark('spark-lawn', [...history.lawn, lawn]);
+  spark('spark-happy', history.happy.length ? history.happy : []);
+}
+function setVital(id, v, bad, good) {
+  const el = $(id);
+  el.textContent = `${Math.round(v * 100)}%`;
+  el.classList.toggle('bad', v < bad); el.classList.toggle('good', v >= good);
+}
+function spark(id, vals) {
+  const c = $(id), g = c.getContext('2d');
+  const w = c.width = c.clientWidth * 2 || 240, h = c.height = 44;
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(169,187,165,0.18)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, h - 2); g.lineTo(w, h - 2); g.stroke();
+  if (vals.length < 2) return;
+  const n = Math.max(vals.length, 10);
+  const px = (i) => (i / (n - 1)) * (w - 8) + 2, py = (v) => h - 4 - v * (h - 10);
+  g.beginPath(); vals.forEach((v, i) => (i ? g.lineTo(px(i), py(v)) : g.moveTo(px(i), py(v))));
+  g.lineTo(px(vals.length - 1), h); g.lineTo(px(0), h); g.closePath();
+  g.fillStyle = 'rgba(242,194,48,0.14)'; g.fill();
+  g.beginPath(); vals.forEach((v, i) => (i ? g.lineTo(px(i), py(v)) : g.moveTo(px(i), py(v))));
+  g.strokeStyle = '#f2c230'; g.lineWidth = 2.5; g.stroke();
+  g.fillStyle = '#f2c230'; g.beginPath(); g.arc(px(vals.length - 1), py(vals[vals.length - 1]), 4, 0, 7); g.fill();
+}
+
+// ------------------------------------------------------------------ loop
+function frame(now) {
+  const dtReal = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (sim && !modal) {
+    if (ui.speed > 0) {
+      acc += dtReal * SIM_RATE * ui.speed;
+      const dt = ui.speed >= 16 ? 0.2 : 0.1;
+      let steps = 0;
+      while (acc >= dt && steps < 500) { sim.step(dt); acc -= dt; steps++; if (modal) break; }
+      sim.tick++;
+      sim.refreshFields(ui.speed >= 16 ? 3 : 1);
+      handleEvents();
+    }
+    // bubbles follow their walkers
+    const t = performance.now();
+    ui.bubbles = ui.bubbles.filter((b) => (t - b.born) / 1000 < b.life);
+    if (ui.followId) {
+      const fw = sim.walkers.find((x) => x.id === ui.followId);
+      if (fw) {
+        const lastPt = ui.trail[ui.trail.length - 1];
+        if (!lastPt || Math.hypot(fw.x - lastPt[0], fw.y - lastPt[1]) > 0.6) ui.trail.push([fw.x, fw.y]);
+        ui.hoverId = fw.id;
+      } else {
+        const done = ui.trail.length > 3;
+        ui.followId = 0; ui.hoverId = 0;
+        $('tooltip').hidden = true;
+        if (done) hint('They made it. The dotted line is the route they chose.', 3500);
+        setTimeout(() => { if (!ui.followId) ui.trail = []; }, 3500);
+      }
+    }
+    for (const b of ui.bubbles) { const w = sim.walkers.find((x) => x.id === b.id); if (w) { b.x = w.x; b.y = w.y; } }
+    renderer.draw(sim, ui);
+    updateHud();
+    tickHint(now);
+  } else if (sim && modal) {
+    renderer.draw(sim, ui);
+  }
+  if (!$('title-screen').hidden && titleSim) {
+    for (let k = 0; k < 3; k++) titleSim.step(0.1);
+    titleSim.tick++; titleSim.refreshFields(1);
+    titleSim.drainEvents();
+    titleRenderer.draw(titleSim, { speed: 4, bubbles: [], tool: 'inspect', hideGates: true });
+  }
+  requestAnimationFrame(frame);
+}
+
+function onResize() {
+  if (!renderer) return;
+  const st = $('stage');
+  const mobile = window.innerWidth <= 720;
+  const pad = mobile ? 16 : 28;
+  // On phones the stage is sized by the page width, never by the canvas inside it.
+  const availW = (mobile ? document.documentElement.clientWidth : st.clientWidth) - pad;
+  const availH = window.innerWidth <= 720 ? (availW * H) / W : st.clientHeight - pad;
+  renderer.resize(Math.max(200, availW), Math.max(130, availH));
+  ui.forceGround = true;
+  sizeTitle();
+}
+
+// ------------------------------------------------------------------ wiring
+function init() {
+  renderer = new Renderer($('view'));
+  buildTools();
+  setSeg('#brush-seg', 'brush', ui.brush);
+  setSeg('#mode-seg', 'mode', ui.mode);
+  document.querySelectorAll('#brush-seg button').forEach((b) => b.addEventListener('click', () => { ui.brush = +b.dataset.brush; setSeg('#brush-seg', 'brush', ui.brush); }));
+  document.querySelectorAll('#mode-seg button').forEach((b) => b.addEventListener('click', () => { ui.mode = b.dataset.mode; setSeg('#mode-seg', 'mode', ui.mode); }));
+  document.querySelectorAll('.speed button').forEach((b) => b.addEventListener('click', () => setSpeed(+b.dataset.speed)));
+  $('home-btn').addEventListener('click', goHome);
+  $('brief-go').addEventListener('click', () => startLevel(levelIdx));
+  $('brief-back').addEventListener('click', () => { $('brief').hidden = true; });
+  $('pave-btn').addEventListener('click', paveQuote);
+  $('pave-yes').addEventListener('click', () => paveConfirm(true));
+  $('pave-no').addEventListener('click', () => paveConfirm(false));
+  $('heat-btn').addEventListener('click', toggleHeat);
+  $('inspect-btn').addEventListener('click', () => openReport(true));
+  $('report-next').addEventListener('click', () => showBrief(levelIdx + 1));
+  $('report-retry').addEventListener('click', () => showBrief(levelIdx));
+  $('report-keep').addEventListener('click', () => { $('report').hidden = true; modal = false; if (ui.speed === 0) setSpeed(ui.prevSpeed || 1); });
+  $('report-copy').addEventListener('click', copyResult);
+
+  const v = $('view');
+  v.addEventListener('pointerdown', onDown);
+  v.addEventListener('pointermove', onMove);
+  v.addEventListener('pointerup', onUp);
+  v.addEventListener('pointercancel', () => { drag = null; ui.preview = null; });
+  v.addEventListener('pointerleave', () => { if (!drag) { ui.preview = null; ui.hoverId = 0; $('tooltip').hidden = true; } });
+
+  window.addEventListener('keydown', (e) => {
+    if (!sim || e.target.closest?.('input, textarea')) return;
+    if (e.key === ' ' && !modal) { e.preventDefault(); setSpeed(ui.speed === 0 ? ui.prevSpeed || 1 : 0); }
+    else if (e.key === 'h' || e.key === 'H') toggleHeat();
+    else if (e.key === 'Escape') { drag = null; ui.preview = null; paveConfirm(false); }
+    else { const t = TOOLS.find((x) => x.key === e.key); if (t && !modal) setTool(t.id); }
+  });
+  new ResizeObserver(onResize).observe($('stage'));
+  window.addEventListener('resize', onResize);
+
+  buildTitle();
+  requestAnimationFrame(frame);
+}
+function toggleHeat() {
+  ui.heat = !ui.heat;
+  $('heat-btn').setAttribute('aria-pressed', String(ui.heat));
+}
+
+init();
+
+// Handle for automated screenshots and curious players poking around in devtools.
+window.desireLines = { get sim() { return sim; }, ui, startLevel, setSpeed, setTool, openReport };
+
+return {  };
+})();
+
+</script>
+</body>
+</html>

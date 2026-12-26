@@ -338,6 +338,14 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
+    // followed walker's route so far
+    if (ui.trail?.length > 1) {
+      ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.22); ctx.setLineDash([s * 0.5, s * 0.45]); ctx.lineCap = 'round';
+      ctx.beginPath();
+      ui.trail.forEach(([x, y], k) => (k ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
     // walkers
     for (const w of sim.walkers) this.drawWalker(ctx, w, s, w.id === ui.hoverId);
 
