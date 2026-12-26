@@ -1,0 +1,11 @@
+{
+  "name": "desire-lines",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A park simulator about the paths people actually take.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test test/"
+  }
+}
