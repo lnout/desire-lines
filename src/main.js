@@ -14,6 +14,8 @@ const ICONS = {
   path: '<rect x="3" y="3" width="8" height="8" rx="1" fill="#dcd4c2"/><rect x="13" y="3" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="3" y="13" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="13" y="13" width="8" height="8" rx="1" fill="#dcd4c2"/>',
   shared: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#c9cdc4"/><path d="M12 5v14" stroke="#8a8f88" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="7" cy="10" r="1.6" fill="#4b5150"/><path d="M7 12v4M5.5 13.5h3" stroke="#4b5150" stroke-width="1.3"/><circle cx="15.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><circle cx="19.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><path d="M15.2 14.5l2-3h2" stroke="#4b5150" stroke-width="1.2" fill="none"/>',
   cycleway: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#b04a3c"/><circle cx="8" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M8 14l3-5h4l1 5M11 9h-1.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/>',
+  crossing: '<rect x="2" y="3" width="20" height="18" rx="2" fill="#4a4d52"/><g fill="#fff"><rect x="4" y="5.5" width="16" height="2.4"/><rect x="4" y="10.8" width="16" height="2.4"/><rect x="4" y="16.1" width="16" height="2.4"/></g>',
+  parking: '<path d="M5 20V11a4 4 0 0 1 8 0v9M11 20V11a4 4 0 0 1 8 0v9" stroke="#c9ced6" stroke-width="2" fill="none"/><path d="M3 20.5h18" stroke="#8a9099" stroke-width="1.6"/>',
   fence: '<g fill="#b98a5a"><rect x="4" y="4" width="3" height="17"/><rect x="10.5" y="4" width="3" height="17"/><rect x="17" y="4" width="3" height="17"/><rect x="2" y="8" width="20" height="2.4"/><rect x="2" y="14" width="20" height="2.4"/></g>',
   hedge: '<g fill="#5e9a4a"><circle cx="7" cy="14" r="5"/><circle cx="17" cy="14" r="5"/><circle cx="12" cy="10" r="6"/></g><circle cx="10" cy="8" r="2" fill="#8fd47a"/>',
   flowers: '<g fill="#f06aa0"><circle cx="12" cy="6.5" r="3"/><circle cx="17.5" cy="11" r="3"/><circle cx="6.5" cy="11" r="3"/><circle cx="9" cy="16.5" r="3"/><circle cx="15" cy="16.5" r="3"/></g><circle cx="12" cy="12" r="2.6" fill="#ffd23f"/>',
@@ -26,12 +28,14 @@ const TOOLS = [
   { id: 'path', name: 'Footpath', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
   { id: 'shared', name: 'Shared path', key: '3', unit: '/m²', line: true, color: 'rgba(200,206,196,0.85)' },
   { id: 'cycleway', name: 'Cycleway', key: '4', unit: '/m²', line: true, color: 'rgba(176,74,60,0.8)' },
-  { id: 'fence', name: 'Fence', key: '5', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
-  { id: 'hedge', name: 'Hedge', key: '6', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
-  { id: 'flowers', name: 'Flowerbed', key: '7', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
-  { id: 'sign', name: '"Keep off" sign', key: '8', unit: '' },
-  { id: 'turf', name: 'Re-turf', key: '9', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
-  { id: 'bulldoze', name: 'Bulldoze', key: '0', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
+  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²', color: 'rgba(255,255,255,0.75)' },
+  { id: 'parking', name: 'Bike parking', key: '6', unit: '' },
+  { id: 'fence', name: 'Fence', key: '7', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
+  { id: 'hedge', name: 'Hedge', key: '8', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
+  { id: 'flowers', name: 'Flowerbed', key: '9', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
+  { id: 'sign', name: '"Keep off" sign', key: '0', unit: '' },
+  { id: 'turf', name: 'Re-turf', key: '-', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
+  { id: 'bulldoze', name: 'Bulldoze', key: '=', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
 ];
 const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 
@@ -152,7 +156,7 @@ function setTool(id) {
   ui.tool = id; drag = null; ui.preview = null;
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
   const t = toolById[id];
-  const brushable = ['path', 'shared', 'cycleway', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  const brushable = ['path', 'shared', 'cycleway', 'crossing', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
   $('brush-seg').classList.toggle('disabled', !brushable);
   $('mode-seg').classList.toggle('disabled', !t.line);
   $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
@@ -161,10 +165,12 @@ function setTool(id) {
     path: 'Footpath: for people on foot. Cyclists will ride it if there is nothing better, and nobody enjoys that.',
     shared: 'Shared path: walkers and cyclists together. Cheaper than two routes, but busy ones get near-misses.',
     cycleway: 'Cycleway: bikes only, fast and safe. Walkers keep off it unless it saves them a long way.',
-    fence: 'Drag to build a fence. Most people walk around it. Not all.',
     hedge: 'Hedges are cheaper than fences, until someone pushes through.',
     flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
     sign: 'Click the lawn to place a sign. Careful people obey it. Teenagers take it as a dare.',
+    crossing: 'Paint over a cycleway where a path crosses it. Bikes give way there, so nobody gets clipped.',
+    parking: 'Click near an entrance (dashed circles) to install a bike rack for 8 bikes. Cyclists hate having nowhere to lock up.',
+    fence: 'Fences are the cheapest way to steer people. Most walk around. Some hop it and grumble.',
     turf: 'Paint over worn patches to re-turf them. People will wear them in again if it is their route.',
     bulldoze: `Drag over things you built for a 50% refund. Removing existing features costs $${PRICES.bulldoze}/m².`,
   };
@@ -247,6 +253,12 @@ function onDown(e) {
     return;
   }
   $('view').setPointerCapture(e.pointerId);
+  if (t === 'parking') {
+    const r = sim.placeRack(Math.floor(c.x), Math.floor(c.y));
+    hint(r.ok ? `Bike rack installed at the ${r.gate}.` : r.reason, 2600);
+    updateHud(true);
+    return;
+  }
   if (t === 'sign') {
     const x = Math.floor(c.x), y = Math.floor(c.y);
     const r = sim.placeSign(x, y);
@@ -263,7 +275,7 @@ function onMove(e) {
   const t = ui.tool;
   if (t === 'inspect') { inspectHover(c); return; }
   $('tooltip').hidden = true;
-  if (t === 'sign') { ui.preview = null; return; }
+  if (t === 'sign' || t === 'parking') { ui.preview = null; return; }
   if (drag?.line) {
     drag.b = e.shiftKey ? c : snapLine(drag.a, c);
     const cells = cellsAlong(drag.a, drag.b, ui.brush);
@@ -296,10 +308,11 @@ function applyFree(a, b) {
   drag.spent += r.spent; drag.n += r.n; drag.short = drag.short || r.short;
   if (r.n) ui.forceGround = true;
   if (ui.tool === 'bulldoze' && sim.removeSignNear(b.x, b.y)) hint('Sign removed. Half refunded.', 2000);
+  if (ui.tool === 'bulldoze' && sim.removeRackNear(b.x, b.y)) hint('Bike rack removed. Half refunded.', 2000);
 }
 
 function report(r) {
-  const name = { path: 'footpath', shared: 'shared path', cycleway: 'cycleway', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
+  const name = { path: 'footpath', shared: 'shared path', cycleway: 'cycleway', crossing: 'zebra crossing', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
   if (r.n) hint(`${r.n} m² of ${name} · ${r.spent < 0 ? `${money(-r.spent)} refunded` : money(r.spent)}`, 2600);
   if (r.short) toast('Over budget', 'The Committee has declined to fund the rest. Bulldoze something for a refund, or build smarter.', 'warn');
   updateHud(true);
@@ -340,6 +353,7 @@ function inspectHover(c) {
       [T.PATH]: sim.owned[i] ? 'Footpath (yours)' : 'Footpath (existing)',
       [T.SHARED]: sim.owned[i] ? 'Shared path (yours)' : 'Shared path',
       [T.CYCLEWAY]: sim.owned[i] ? 'Cycleway (yours)' : 'Cycleway',
+      [T.CROSSING]: 'Zebra crossing',
       [T.PLAZA]: 'Paving', [T.GATE]: `Entrance: ${sim.gates[sim.gateOf[i] - 1]?.label ?? ''}${sim.gates[sim.gateOf[i] - 1]?.cycle ? ' (cycle route)' : ''}`,
       [T.WATER]: 'Water. Nobody walks here. Yet.', [T.FENCE]: 'Fence', [T.WALL]: 'Boundary wall',
       [T.HEDGE]: sim.health[i] > 0.15 ? `Hedge · ${Math.round(sim.health[i] * 100)}% intact` : 'Hole in the hedge',
@@ -428,9 +442,9 @@ function handleEvents() {
   for (const e of sim.drainEvents()) {
     if (e.kind === 'say') {
       if (ui.speed > 4 || ui.bubbles.length >= 4) continue;
-      const w = sim.walkers.find((x) => x.id === e.id);
-      if (!w) continue;
-      ui.bubbles.push({ id: e.id, text: e.text, x: w.x, y: w.y, born: performance.now(), life: 3.2 });
+      const w = e.id ? sim.walkers.find((x) => x.id === e.id) : null;
+      if (!w && e.x == null) continue;
+      ui.bubbles.push({ id: e.id || 0, text: e.text, x: w ? w.x : e.x, y: w ? w.y : e.y, born: performance.now(), life: 3.2 });
     } else if (e.kind === 'submission') {
       addSubmission(e);
     } else if (e.kind === 'toast') {

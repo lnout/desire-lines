@@ -123,3 +123,38 @@ test('cyclists riding a footpath full of walkers cause near-misses; a separate c
   assert.ok(foot.conflicts > 10, `footpath conflicts ${foot.conflicts}`);
   assert.ok(split.conflicts < foot.conflicts / 3, `split conflicts ${split.conflicts} vs footpath ${foot.conflicts}`);
 });
+
+test('bike racks at a destination make cyclists happier', () => {
+  const lvl = (racks) => ({
+    id: 'r', name: 'r', budget: 1e6, tripsPerDay: 200, mix: { cyclist: 1 },
+    build(b, T) {
+      b.line(T.CYCLEWAY, [[1, 32], [47, 32], [47, 62]], 2);
+      b.gate('Cycle W', 0, 30, 1, 4, { cycle: true, weight: 1 });
+      b.gate('Café', 45, 63, 4, 1, { weight: 1 });
+    },
+  });
+  const without = new Sim(lvl(), 5);
+  const withRacks = new Sim(lvl(), 5);
+  assert.ok(withRacks.placeRack(44, 60).ok && withRacks.placeRack(50, 60).ok);
+  const a = bikeDay(without), b = bikeDay(withRacks);
+  assert.ok(b.sat > a.sat + 0.05, `without ${a.sat.toFixed(2)} with racks ${b.sat.toFixed(2)}`);
+  assert.equal(without.placeRack(80, 10).ok, false, 'racks must be near a destination');
+});
+
+test('zebra crossings stop near-misses where a footpath crosses a cycleway', () => {
+  const lvl = (zebra) => ({
+    id: 'z', name: 'z', budget: 1e6, tripsPerDay: 300, mix: { cyclist: 1, commuter: 1 },
+    build(b, T) {
+      b.line(T.CYCLEWAY, [[1, 32], [94, 32]], 2);
+      b.line(T.PATH, [[48, 1], [48, 62]], 2);
+      if (zebra) b.rect(T.CROSSING, 47, 31, 2, 2);
+      b.gate('W', 0, 30, 1, 4, { cycle: true });
+      b.gate('E', 95, 30, 1, 4, { cycle: true });
+      b.gate('N', 46, 0, 4, 1, { attract: { cyclist: 0 } });
+      b.gate('S', 46, 63, 4, 1, { attract: { cyclist: 0 } });
+    },
+  });
+  const plain = bikeDay(new Sim(lvl(false), 3)), zebra = bikeDay(new Sim(lvl(true), 3));
+  assert.ok(plain.conflicts > 3, `no crossing: ${plain.conflicts} conflicts`);
+  assert.ok(zebra.conflicts < plain.conflicts / 2, `crossing ${zebra.conflicts} vs none ${plain.conflicts}`);
+});

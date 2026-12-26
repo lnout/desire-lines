@@ -23,7 +23,7 @@ export function lawnHealth(sim) {
 export function recentDays(sim, n = 7) {
   const days = sim.days.slice(-n);
   if (!days.length || sim.today.trips > 40) days.push(sim.today);
-  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0 };
+  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0, noParking: 0, parked: 0 };
   for (const d of days) for (const k in agg) agg[k] += d[k];
   return agg;
 }
@@ -69,6 +69,8 @@ export function inspect(sim) {
   else if (bikeHappy > 0.82) notes.push(`Cyclist satisfaction is ${pct(bikeHappy)}. The local cycling advocacy group has sent a cake.`);
   if (perDay > 15) notes.push(`About ${Math.round(perDay)} near-misses a day between cyclists and pedestrians. Separate them where it's busy.`);
   else if (sim.totals.cycleway > 30 && perDay < 4) notes.push('Bikes and feet barely meet. The separated cycleway is doing its job.');
+  if (R.noParking > 10) notes.push(`${R.noParking} cyclists found nowhere to lock their bike at their destination this week. Bike racks by the entrances would help.`);
+  else if (sim.totals.racks >= 2 && R.parked > 20) notes.push(`${R.parked} bikes parked in your racks this week. Lamp posts across the park breathe a sigh of relief.`);
   if (green < 0.75) notes.push(`You paved ${pct(1 - green)} of the green space. The Committee asked for a park, not a car park.`);
   if (sim.totals.hops > 40) notes.push(`${sim.totals.hops} fence hops recorded. Your fence is now a popular fitness attraction.`);
   if (sim.totals.flowersLost > 0) notes.push(`${sim.totals.flowersLost} m² of flowerbed trampled. The petunias did not die in vain. Actually, they did.`);
@@ -99,6 +101,8 @@ export function achievements(sim, m) {
   if (t.flowersLost >= 25) a.push(['Petunia Massacre', '25 m² of flowers trampled.']);
   if (m.healthy < 0.75) a.push(['The Mud Years', 'A quarter of the lawn is dirt.']);
   if (t.paved === 0 && t.fenced === 0 && !sim.level.sandbox) a.push(['Laissez-faire', 'Built nothing at all. Bold.']);
+  if (t.racks >= 4) a.push(['Lock It In', 'Installed four or more bike racks.']);
+  if (t.crossing >= 6) a.push(['Zebra Herder', 'Painted zebra crossings across your cycleways.']);
   if (t.cycleway >= 80) a.push(['Separated', 'Built 80 m² or more of cycleway.']);
   if (t.signs >= 5) a.push(['Sign Language', 'Installed five or more "Keep off the grass" signs.']);
   if (m.grade === 'A+') a.push(['Desire Fulfilled', 'Scored an A+.']);

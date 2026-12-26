@@ -90,7 +90,7 @@ kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-rad
 .tool-group { display: flex; flex-direction: column; gap: 4px; }
 .tool {
   display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px;
-  padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; background: none; text-align: left;
+  padding: 5px 10px; border-radius: 8px; border: 1px solid transparent; background: none; text-align: left;
 }
 .tool:hover { background: var(--bush-2); }
 .tool.on { background: var(--bush-2); border-color: var(--sign); }

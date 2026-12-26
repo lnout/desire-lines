@@ -157,6 +157,9 @@ export function submission(rng, trip, fromLabel, toLabel) {
   }
   if (P.profile === 'cycle' && trip.cyclewayFrac > 0.6 && grassFrac < 0.1) add(6, 'A continuous, separated cycleway through a park. I wept. Five stars.', 5);
   if (P.profile === 'cycle' && trip.footpathFrac > 0.4) add(5, `Had to ride the footpath from the ${fromLabel} to the ${toLabel}. Nobody enjoyed it, least of all me.`, 2);
+  if (trip.parking === 'none') add(5, `No bike parking at the ${toLabel}. My bike is now locked to a sapling.`, 1);
+  if (trip.parking === 'full') add(4, `The bike rack at the ${toLabel} was full. Great sign, terrible capacity.`, 2);
+  if (trip.parking === 'ok') add(3, `Bike parking right at the ${toLabel}. Small thing, big difference.`, 5);
   if (trampled > 0) add(4, 'Lovely flowerbed. Shame it was planted on the desire line.', 3);
   if (sawSign && P.profile === 'rebel') add(4, 'I saw the sign. It opened up my eyes. I still walked on the grass.', 4);
   if (sawSign && P.profile === 'careful') add(3, 'Thank you for the "Keep off the grass" sign. Now please give me something else to walk on.', 3);

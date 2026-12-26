@@ -17,7 +17,7 @@ whether your paths actually get used, and budget.
 
 | Key | Action |
 | --- | --- |
-| `1`–`0` | Look, Footpath, Shared path, Cycleway, Fence, Hedge, Flowerbed, Sign, Re-turf, Bulldoze |
+| `1`–`0`, `-`, `=` | Look, Footpath, Shared path, Cycleway, Zebra crossing, Bike parking, Fence, Hedge, Flowerbed, Sign, Re-turf, Bulldoze |
 | Drag | Build (straight lines snap to 45°; hold Shift to stop snapping) |
 | Click a person | Follow them and trace the route they choose |
 | `Space` | Pause / resume |
@@ -30,7 +30,12 @@ Tip: let people walk for a few days, then use **Pave worn trails** (trails cycli
 Each park has cycle-route entrances on its boundary (red labels). Cyclists ride slowly and grumpily on
 grass and footpaths, happily on shared paths, and fastest on cycleways. Shared paths are cheaper than a
 separate cycleway plus footpath, but busy ones produce near-misses; walkers also stray onto cycleways
-when it saves them distance. Cyclist satisfaction is its own line in the inspection.
+when it saves them distance, and step onto them to cross. Paint a **zebra crossing** where a path meets a
+cycleway: bikes give way there, so crossings stop near-misses. **Bike parking** ($250, 8 bikes) goes within
+7 m of a destination entrance; cyclists arriving with nowhere to lock up are unhappy, and full racks don't help
+much either. Cyclist satisfaction is its own line in the inspection.
+
+Fences are the cheapest thing to build ($5/m): a quick way to steer people, at the cost of hops and grumbling.
 
 ## How it works
 

@@ -95,7 +95,7 @@ kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-rad
 .tool-group { display: flex; flex-direction: column; gap: 4px; }
 .tool {
   display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px;
-  padding: 7px 10px; border-radius: 8px; border: 1px solid transparent; background: none; text-align: left;
+  padding: 5px 10px; border-radius: 8px; border: 1px solid transparent; background: none; text-align: left;
 }
 .tool:hover { background: var(--bush-2); }
 .tool.on { background: var(--bush-2); border-color: var(--sign); }
@@ -642,6 +642,9 @@ function submission(rng, trip, fromLabel, toLabel) {
   }
   if (P.profile === 'cycle' && trip.cyclewayFrac > 0.6 && grassFrac < 0.1) add(6, 'A continuous, separated cycleway through a park. I wept. Five stars.', 5);
   if (P.profile === 'cycle' && trip.footpathFrac > 0.4) add(5, `Had to ride the footpath from the ${fromLabel} to the ${toLabel}. Nobody enjoyed it, least of all me.`, 2);
+  if (trip.parking === 'none') add(5, `No bike parking at the ${toLabel}. My bike is now locked to a sapling.`, 1);
+  if (trip.parking === 'full') add(4, `The bike rack at the ${toLabel} was full. Great sign, terrible capacity.`, 2);
+  if (trip.parking === 'ok') add(3, `Bike parking right at the ${toLabel}. Small thing, big difference.`, 5);
   if (trampled > 0) add(4, 'Lovely flowerbed. Shame it was planted on the desire line.', 3);
   if (sawSign && P.profile === 'rebel') add(4, 'I saw the sign. It opened up my eyes. I still walked on the grass.', 4);
   if (sawSign && P.profile === 'careful') add(3, 'Thank you for the "Keep off the grass" sign. Now please give me something else to walk on.', 3);
@@ -676,13 +679,13 @@ const { PERSONAS, sayLine, submission } = __personas;
 const W = 96, H = 64, N = W * H;
 const T = Object.freeze({
   GRASS: 0, PATH: 1, PLAZA: 2, GATE: 3, BUILDING: 4, WATER: 5, TREE: 6, WALL: 7, FENCE: 8, HEDGE: 9, FLOWERS: 10,
-  SHARED: 11, CYCLEWAY: 12,
+  SHARED: 11, CYCLEWAY: 12, CROSSING: 13,
 });
 const IS_PAVED = new Uint8Array(16);
-IS_PAVED[T.PATH] = IS_PAVED[T.PLAZA] = IS_PAVED[T.GATE] = IS_PAVED[T.SHARED] = IS_PAVED[T.CYCLEWAY] = 1;
+IS_PAVED[T.PATH] = IS_PAVED[T.PLAZA] = IS_PAVED[T.GATE] = IS_PAVED[T.SHARED] = IS_PAVED[T.CYCLEWAY] = IS_PAVED[T.CROSSING] = 1;
 // Surfaces you can lay as linear routes (footpath, shared path, cycleway).
 const IS_ROUTE = new Uint8Array(16);
-IS_ROUTE[T.PATH] = IS_ROUTE[T.SHARED] = IS_ROUTE[T.CYCLEWAY] = 1;
+IS_ROUTE[T.PATH] = IS_ROUTE[T.SHARED] = IS_ROUTE[T.CYCLEWAY] = IS_ROUTE[T.CROSSING] = 1;
 
 const DAY_SECONDS = 240;          // sim-seconds per day (06:00–21:00)
 const DAY_START = 6, DAY_HOURS = 15;
@@ -692,6 +695,8 @@ const WEAR_C = 0.017, WEAR_N = 0.0025;   // trampling per metre walked (centre /
 const REGROW = 1 / (12 * DAY_SECONDS);   // untrodden dirt recovers over ~12 days
 const MAX_WALKERS = 240;
 const SIGN_R = 8;
+const RACK_CAP = 8;          // bikes per rack
+const RACK_REACH = 7;        // racks must be this close to a destination entrance (m)
 
 // How much each kind of person minds each surface. Lower = more attractive.
 // path = footpath, shared = shared path, cycleway = bikes-only lane.
@@ -707,12 +712,13 @@ const PROFILES = {
 
 // Cyclists' speed on each surface, relative to their top speed.
 const BIKE_SPEED = new Float32Array(16).fill(0.6);
-BIKE_SPEED[T.CYCLEWAY] = 1; BIKE_SPEED[T.SHARED] = 0.85; BIKE_SPEED[T.GATE] = 0.85; BIKE_SPEED[T.PATH] = 0.65; BIKE_SPEED[T.PLAZA] = 0.65;
+BIKE_SPEED[T.CYCLEWAY] = 1; BIKE_SPEED[T.CROSSING] = 0.55; BIKE_SPEED[T.SHARED] = 0.85; BIKE_SPEED[T.GATE] = 0.85; BIKE_SPEED[T.PATH] = 0.65; BIKE_SPEED[T.PLAZA] = 0.65;
 
 // Construction prices, per square metre (or per item for signs).
-const PRICES = { path: 30, shared: 38, cycleway: 42, fence: 25, hedge: 15, flowers: 20, sign: 150, turf: 5, bulldoze: 8 };
-const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY };
-const ROUTE_TOOL = { [T.PATH]: 'path', [T.SHARED]: 'shared', [T.CYCLEWAY]: 'cycleway' };
+// Fences are the cheapest thing you can build: cheap to put up, but people hop them and resent it.
+const PRICES = { path: 30, shared: 38, cycleway: 42, crossing: 20, parking: 250, fence: 5, hedge: 12, flowers: 20, sign: 50, turf: 6, bulldoze: 8 };
+const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY, crossing: T.CROSSING };
+const ROUTE_TOOL = { [T.PATH]: 'path', [T.SHARED]: 'shared', [T.CYCLEWAY]: 'cycleway', [T.CROSSING]: 'crossing' };
 
 // 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
 // across open lawn come out close to straight lines instead of 8-way zigzags.
@@ -846,7 +852,7 @@ function cyclistsPerDay(level) {
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 function freshDay() {
-  return { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, ratioSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0 };
+  return { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, ratioSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0, noParking: 0, parked: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -862,7 +868,7 @@ class Sim {
     this.bikeHeat = new Float32Array(N); // recent cycling traffic (decays)
     this.signPen = new Float32Array(N);
     this.gateOf = new Int16Array(N);    // gate index + 1, 0 = none
-    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = [];
+    this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = []; this.racks = [];
     this.walkers = [];
     this.events = [];
     this.t = 0; this.day = 1; this.tick = 0;
@@ -870,7 +876,7 @@ class Sim {
     this.budget = level.budget; this.spent = 0;
     this.version = 0;                   // bumps whenever the static layout changes
     this.today = freshDay(); this.days = [];
-    this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false, conflicts: 0, cycleway: 0, shared: 0 };
+    this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false, conflicts: 0, cycleway: 0, shared: 0, crossing: 0, racks: 0 };
     this.nextId = 1; this.subNo = 1; this.recentSubs = [];
     this.inspected = false;
 
@@ -888,6 +894,7 @@ class Sim {
   // ---------- geometry helpers ----------
   inside(x, y) { return x >= 0 && y >= 0 && x < W && y < H; }
   idx(x, y) { return y * W + x; }
+  clock() { return (this.day - 1) * DAY_SECONDS + this.t; }
   hour() { return DAY_START + (this.t / DAY_SECONDS) * DAY_HOURS; }
 
   countGreen() {
@@ -909,6 +916,7 @@ class Sim {
         case T.PATH: v = P.path; break;
         case T.SHARED: v = P.shared; break;
         case T.CYCLEWAY: v = P.cycleway; break;
+        case T.CROSSING: v = Math.min(P.path, P.cycleway + 0.1); break;
         case T.PLAZA: v = P.plaza; break;
         case T.GATE: v = Math.min(P.path, P.shared, P.cycleway); break;
         case T.FLOWERS: v = health[i] > 0.2 ? P.flowers : (1 - 0.4 * wear[i]) * P.grass; break;
@@ -1007,6 +1015,8 @@ class Sim {
       const bh = this.bikeHeat;
       for (let i = 0; i < N; i++) { wear[i] *= f; heat[i] *= hf; bh[i] *= hf; }
       this.regrowAcc = 0;
+      const now = this.clock();
+      for (const r of this.racks) if (r.parked.length) r.parked = r.parked.filter((t) => t > now);
     }
 
     if (this.t >= DAY_SECONDS) this.endDay();
@@ -1115,7 +1125,7 @@ class Sim {
 
   // Near-misses between a cyclist and people on foot.
   checkConflicts(c, ci, t) {
-    if (c.conflictCd > 0 || !(t === T.SHARED || t === T.CYCLEWAY || t === T.PATH)) return;
+    if (c.conflictCd > 0 || !(t === T.SHARED || t === T.CYCLEWAY || t === T.PATH)) return;  // at a zebra crossing, bikes give way
     for (const p of this.walkers) {
       if (p.bike) continue;
       const dx = p.x - c.x, dy = p.y - c.y;
@@ -1135,7 +1145,11 @@ class Sim {
         this.forceSay(c, pick(this.rng, ['Ding ding!', 'On your right!', 'Passing!']));
         if (this.rng() < 0.4) this.forceSay(p, pick(this.rng, ['Woah!', 'Nearly had me there.', 'Slow down!']));
       }
-      if (this.totals.conflicts === 1) this.toast('warn', 'First near-miss', t === T.PATH
+      if (t === T.CYCLEWAY && !this.warnedCrossing) {
+        this.warnedCrossing = true;
+        this.toast('warn', 'Crossing the cycleway', 'Someone on foot stepped onto the cycleway and nearly got hit. Paint a zebra crossing where paths meet the cycleway.');
+      }
+      if (this.totals.conflicts === 1 && t !== T.CYCLEWAY) this.toast('warn', 'First near-miss', t === T.PATH
         ? 'A cyclist rode through people on a footpath. Cyclists need their own route.'
         : 'A cyclist and a pedestrian nearly collided. Busy routes may need a separate cycleway.');
       return;
@@ -1234,6 +1248,15 @@ class Sim {
     s -= Math.min(0.3, w.hops * 0.15 * P.hopHate);
     s -= Math.min(0.4, (w.mudWalked / Math.max(1, w.walked)) * P.mudHate);
     s -= Math.min(0.35, w.conflicts * 0.15);
+    let parking = null;
+    if (w.bike && !g.cycle) {
+      parking = this.parkBike(w.dest);
+      if (parking === 'ok') s += 0.18;
+      else if (parking === 'full') s -= 0.04;
+      else { s -= 0.14; this.today.noParking++; }
+      const line = { ok: ['Locked up. Lovely.', 'Bike parking right by the door!'], full: ['Rack full. Locking to a bin.', 'Every hoop taken...'], none: ['Where do I lock my bike?!', 'No bike parking. Tree it is.', 'Not even a hoop?'] }[parking];
+      if (this.rng() < 0.25) this.events.push({ kind: 'say', x: w.x, y: w.y, text: pick(this.rng, line) });
+    }
     s = clamp(s, 0, 1);
     const D = this.today;
     D.trips++; D.satSum += s; D.ratioSum += Math.min(ratio, 3);
@@ -1242,7 +1265,7 @@ class Sim {
     if (this.rng() < 0.07) {
       const trip = {
         persona: w.persona, ratio, grassFrac, hops: w.hops, trampled: w.trampled, sawSign: w.sawSign, age: w.age, mud: w.mudWalked > 10,
-        conflicts: w.conflicts, cyclewayFrac: w.onCycleway / Math.max(1, w.walked), footpathFrac: w.onFootpath / Math.max(1, w.walked),
+        parking, conflicts: w.conflicts, cyclewayFrac: w.onCycleway / Math.max(1, w.walked), footpathFrac: w.onFootpath / Math.max(1, w.walked),
       };
       // Re-roll a few times so the feed doesn't repeat itself.
       let sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
@@ -1271,6 +1294,7 @@ class Sim {
     switch (tool) {
       case 'path': case 'shared': case 'cycleway':
         return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== ROUTE_TYPE[tool]);
+      case 'crossing': return t === T.CYCLEWAY;
       case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (IS_ROUTE[t] === 1 && this.owned[i] === 1);
       case 'turf': return t === T.GRASS && this.wear[i] > 0.08;
       case 'bulldoze': return IS_ROUTE[t] === 1 || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
@@ -1304,9 +1328,10 @@ class Sim {
       if (price > 0 && this.spent + price > this.budget) { short = true; break; }
       this.spent += price; spent += price; n++;
       switch (tool) {
-        case 'path': case 'shared': case 'cycleway':
+        case 'path': case 'shared': case 'cycleway': case 'crossing':
           this.type[i] = ROUTE_TYPE[tool]; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++;
           if (tool !== 'path') this.totals[tool]++;
+          if (tool === 'crossing') this.totals.paved--;
           break;
         case 'fence': this.type[i] = T.FENCE; this.owned[i] = 1; this.totals.fenced++; break;
         case 'hedge': this.type[i] = T.HEDGE; this.owned[i] = 1; this.health[i] = 1; break;
@@ -1331,6 +1356,53 @@ class Sim {
     this.version++;
     this.refreshAll();
     return { ok: true };
+  }
+
+  // ---------- bike parking ----------
+  // Nearest destination (non-cycle-route) entrance within reach of a point, or -1.
+  destinationNear(x, y) {
+    let best = -1, bd = RACK_REACH;
+    this.gates.forEach((g, i) => {
+      if (g.cycle) return;
+      const d = Math.hypot(g.cx - x, g.cy - y);
+      if (d <= bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+
+  placeRack(x, y) {
+    const i = this.idx(x, y), t = this.type[i];
+    if (!(t === T.GRASS || IS_PAVED[t]) || t === T.CROSSING) return { ok: false, reason: 'Bike racks go on lawn or paving.' };
+    const g = this.destinationNear(x + 0.5, y + 0.5);
+    if (g < 0) return { ok: false, reason: `Put bike parking within ${RACK_REACH} m of a destination entrance.` };
+    if (this.racks.some((r) => Math.hypot(r.x - x - 0.5, r.y - y - 0.5) < 2.2)) return { ok: false, reason: 'There is already a rack here.' };
+    if (this.spent + PRICES.parking > this.budget) return { ok: false, reason: 'Over budget.' };
+    this.racks.push({ x: x + 0.5, y: y + 0.5, gate: g, parked: [] });
+    this.spent += PRICES.parking;
+    this.totals.racks++;
+    this.version++;
+    return { ok: true, gate: this.gates[g].label };
+  }
+
+  removeRackNear(x, y) {
+    const k = this.racks.findIndex((r) => Math.hypot(r.x - x, r.y - y) < 1.6);
+    if (k < 0) return false;
+    this.racks.splice(k, 1);
+    this.spent -= Math.round(PRICES.parking * 0.5);
+    this.version++;
+    return true;
+  }
+
+  // A cyclist arriving at entrance g looks for a free hoop: 'ok', 'full' or 'none'.
+  parkBike(g) {
+    const racks = this.racks.filter((r) => r.gate === g);
+    if (!racks.length) return 'none';
+    const free = racks.find((r) => r.parked.length < RACK_CAP);
+    if (!free) return 'full';
+    // Most bikes stay an hour or two; some all day (commuters at the station).
+    free.parked.push(this.clock() + 30 + this.rng() * (this.rng() < 0.3 ? DAY_SECONDS * 0.6 : 90));
+    this.today.parked++;
+    return 'ok';
   }
 
   removeSignNear(x, y) {
@@ -1459,7 +1531,7 @@ function buildLevel(sim, level) {
   sim.computeSigns();
 }
 
-return { W, H, N, T, IS_PAVED, IS_ROUTE, DAY_SECONDS, DAY_START, DAY_HOURS, INSPECTION_DAY, PATH_COST, PROFILES, PRICES, dayCurve, dijkstra, cyclistsPerDay, Sim };
+return { W, H, N, T, IS_PAVED, IS_ROUTE, DAY_SECONDS, DAY_START, DAY_HOURS, INSPECTION_DAY, PATH_COST, RACK_CAP, RACK_REACH, PROFILES, PRICES, dayCurve, dijkstra, cyclistsPerDay, Sim };
 })();
 
 const __levels = (() => {
@@ -1629,7 +1701,7 @@ return { LEVELS };
 })();
 
 const __render = (() => {
-const { W, H, N, T, IS_PAVED, DAY_START, DAY_HOURS, DAY_SECONDS } = __sim;
+const { W, H, N, T, IS_PAVED, DAY_START, DAY_HOURS, DAY_SECONDS, RACK_CAP, RACK_REACH } = __sim;
 const { PERSONAS } = __personas;
 const { mulberry32 } = __rng;
 const SUB = 4;                       // ground texture sub-cells per metre
@@ -1659,6 +1731,7 @@ SURFACE[T.PLAZA] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.GATE] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.SHARED] = [190, 196, 190, 128, 136, 130];
 SURFACE[T.CYCLEWAY] = [170, 70, 56, 112, 44, 36];
+SURFACE[T.CROSSING] = [72, 75, 80, 48, 50, 54];
 
 const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
 
@@ -1766,6 +1839,31 @@ class Renderer {
         if (around < 3) continue;
         this.drawMarking(g, (x + 0.5) * s, (y + 0.5) * s, s, t === T.SHARED);
       }
+    }
+
+    // zebra crossings: white bars running along the cycleway, so walkers step across them
+    for (let i = 0; i < N; i++) {
+      if (type[i] !== T.CROSSING) continue;
+      const x = i % W, y = (i / W) | 0;
+      // Cycleway direction from neighbouring cycleway cells (orientation averaged on the doubled angle).
+      let c2 = 0, s2 = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const nt = type[ny * W + nx];
+        const wgt = (nt === T.CYCLEWAY ? 1 : nt === T.CROSSING ? 0.6 : 0) / Math.hypot(dx, dy);
+        if (!wgt) continue;
+        const a = Math.atan2(dy, dx) * 2;
+        c2 += Math.cos(a) * wgt; s2 += Math.sin(a) * wgt;
+      }
+      const phi = c2 || s2 ? Math.atan2(s2, c2) / 2 : 0;
+      g.save();
+      g.beginPath(); g.rect(x * s, y * s, s, s); g.clip();
+      g.translate((x + 0.5) * s, (y + 0.5) * s); g.rotate(phi);
+      g.fillStyle = 'rgba(248,248,244,0.95)';
+      for (const off of [-0.27, 0.23]) g.fillRect(-s, off * s, s * 2, s * 0.2);
+      g.restore();
     }
 
     // walls
@@ -2018,6 +2116,8 @@ class Renderer {
       ctx.globalAlpha = 1;
     }
 
+    if (ui.tool === 'parking') this.drawRackReach(ctx, sim, s);
+
     // followed walker's route so far
     if (ui.trail?.length > 1) {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.22); ctx.setLineDash([s * 0.5, s * 0.45]); ctx.lineCap = 'round';
@@ -2030,6 +2130,7 @@ class Renderer {
     for (const w of sim.walkers) this.drawWalker(ctx, w, s, w.id === ui.hoverId);
 
     ctx.drawImage(this.canopyC, 0, 0);
+    for (const r of sim.racks) this.drawRack(ctx, r, s);   // above canopies so racks under trees stay visible
 
     // gate pins
     if (!ui.hideGates) this.drawGates(ctx, sim, s);
@@ -2096,6 +2197,44 @@ class Renderer {
     if (hover) {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.15);
       ctx.beginPath(); ctx.arc(x, y - lift, s * 1.1, 0, 7); ctx.stroke();
+    }
+  }
+
+  drawRackReach(ctx, sim, s) {
+    ctx.save();
+    ctx.setLineDash([s * 0.6, s * 0.5]);
+    ctx.lineWidth = Math.max(1.5, s * 0.14);
+    for (const g of sim.gates) {
+      if (g.cycle) continue;
+      ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.fillStyle = 'rgba(242,194,48,0.1)';
+      ctx.beginPath(); ctx.arc(g.cx * s, g.cy * s, RACK_REACH * s, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // A row of four steel hoops; each parked bike shows as a small bike leaning in.
+  drawRack(ctx, r, s) {
+    const x = r.x * s, y = r.y * s, w = s * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x - w / 2 + s * 0.15, y - s * 0.2 + s * 0.2, w, s * 0.5);
+    ctx.fillStyle = '#5d636b'; ctx.fillRect(x - w / 2, y - s * 0.2, w, s * 0.4);
+    ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = Math.max(1, s * 0.12);
+    for (let k = 0; k < 4; k++) {
+      const hx = x - w / 2 + (k + 0.5) * (w / 4);
+      ctx.beginPath(); ctx.moveTo(hx, y - s * 0.35); ctx.lineTo(hx, y + s * 0.35); ctx.stroke();
+    }
+    const n = Math.min(RACK_CAP, r.parked.length);
+    const cols = ['#e5b400', '#2f5fd0', '#e0245e', '#159f92', '#ff7a1a', '#7a7f87', '#9b5fc9', '#2a2a2a'];
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, slot = k >> 1;
+      const bx = x - w / 2 + (slot + 0.5) * (w / 4), by = y + side * s * 0.75;
+      ctx.strokeStyle = cols[k]; ctx.lineWidth = Math.max(1.5, s * 0.2); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(bx, by - s * 0.65); ctx.lineTo(bx, by + s * 0.65); ctx.stroke();
+      ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1, s * 0.08);
+      ctx.beginPath(); ctx.moveTo(bx - s * 0.22, by - side * s * 0.25); ctx.lineTo(bx + s * 0.22, by - side * s * 0.25); ctx.stroke();
+    }
+    if (n >= RACK_CAP) {
+      ctx.fillStyle = '#b8322a'; ctx.beginPath(); ctx.arc(x + w / 2 + s * 0.3, y - s * 0.5, s * 0.32, 0, 7); ctx.fill();
     }
   }
 
@@ -2170,7 +2309,7 @@ function lawnHealth(sim) {
 function recentDays(sim, n = 7) {
   const days = sim.days.slice(-n);
   if (!days.length || sim.today.trips > 40) days.push(sim.today);
-  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0 };
+  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0, noParking: 0, parked: 0 };
   for (const d of days) for (const k in agg) agg[k] += d[k];
   return agg;
 }
@@ -2216,6 +2355,8 @@ function inspect(sim) {
   else if (bikeHappy > 0.82) notes.push(`Cyclist satisfaction is ${pct(bikeHappy)}. The local cycling advocacy group has sent a cake.`);
   if (perDay > 15) notes.push(`About ${Math.round(perDay)} near-misses a day between cyclists and pedestrians. Separate them where it's busy.`);
   else if (sim.totals.cycleway > 30 && perDay < 4) notes.push('Bikes and feet barely meet. The separated cycleway is doing its job.');
+  if (R.noParking > 10) notes.push(`${R.noParking} cyclists found nowhere to lock their bike at their destination this week. Bike racks by the entrances would help.`);
+  else if (sim.totals.racks >= 2 && R.parked > 20) notes.push(`${R.parked} bikes parked in your racks this week. Lamp posts across the park breathe a sigh of relief.`);
   if (green < 0.75) notes.push(`You paved ${pct(1 - green)} of the green space. The Committee asked for a park, not a car park.`);
   if (sim.totals.hops > 40) notes.push(`${sim.totals.hops} fence hops recorded. Your fence is now a popular fitness attraction.`);
   if (sim.totals.flowersLost > 0) notes.push(`${sim.totals.flowersLost} m² of flowerbed trampled. The petunias did not die in vain. Actually, they did.`);
@@ -2246,6 +2387,8 @@ function achievements(sim, m) {
   if (t.flowersLost >= 25) a.push(['Petunia Massacre', '25 m² of flowers trampled.']);
   if (m.healthy < 0.75) a.push(['The Mud Years', 'A quarter of the lawn is dirt.']);
   if (t.paved === 0 && t.fenced === 0 && !sim.level.sandbox) a.push(['Laissez-faire', 'Built nothing at all. Bold.']);
+  if (t.racks >= 4) a.push(['Lock It In', 'Installed four or more bike racks.']);
+  if (t.crossing >= 6) a.push(['Zebra Herder', 'Painted zebra crossings across your cycleways.']);
   if (t.cycleway >= 80) a.push(['Separated', 'Built 80 m² or more of cycleway.']);
   if (t.signs >= 5) a.push(['Sign Language', 'Installed five or more "Keep off the grass" signs.']);
   if (m.grade === 'A+') a.push(['Desire Fulfilled', 'Scored an A+.']);
@@ -2271,6 +2414,8 @@ const ICONS = {
   path: '<rect x="3" y="3" width="8" height="8" rx="1" fill="#dcd4c2"/><rect x="13" y="3" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="3" y="13" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="13" y="13" width="8" height="8" rx="1" fill="#dcd4c2"/>',
   shared: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#c9cdc4"/><path d="M12 5v14" stroke="#8a8f88" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="7" cy="10" r="1.6" fill="#4b5150"/><path d="M7 12v4M5.5 13.5h3" stroke="#4b5150" stroke-width="1.3"/><circle cx="15.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><circle cx="19.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><path d="M15.2 14.5l2-3h2" stroke="#4b5150" stroke-width="1.2" fill="none"/>',
   cycleway: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#b04a3c"/><circle cx="8" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M8 14l3-5h4l1 5M11 9h-1.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/>',
+  crossing: '<rect x="2" y="3" width="20" height="18" rx="2" fill="#4a4d52"/><g fill="#fff"><rect x="4" y="5.5" width="16" height="2.4"/><rect x="4" y="10.8" width="16" height="2.4"/><rect x="4" y="16.1" width="16" height="2.4"/></g>',
+  parking: '<path d="M5 20V11a4 4 0 0 1 8 0v9M11 20V11a4 4 0 0 1 8 0v9" stroke="#c9ced6" stroke-width="2" fill="none"/><path d="M3 20.5h18" stroke="#8a9099" stroke-width="1.6"/>',
   fence: '<g fill="#b98a5a"><rect x="4" y="4" width="3" height="17"/><rect x="10.5" y="4" width="3" height="17"/><rect x="17" y="4" width="3" height="17"/><rect x="2" y="8" width="20" height="2.4"/><rect x="2" y="14" width="20" height="2.4"/></g>',
   hedge: '<g fill="#5e9a4a"><circle cx="7" cy="14" r="5"/><circle cx="17" cy="14" r="5"/><circle cx="12" cy="10" r="6"/></g><circle cx="10" cy="8" r="2" fill="#8fd47a"/>',
   flowers: '<g fill="#f06aa0"><circle cx="12" cy="6.5" r="3"/><circle cx="17.5" cy="11" r="3"/><circle cx="6.5" cy="11" r="3"/><circle cx="9" cy="16.5" r="3"/><circle cx="15" cy="16.5" r="3"/></g><circle cx="12" cy="12" r="2.6" fill="#ffd23f"/>',
@@ -2283,12 +2428,14 @@ const TOOLS = [
   { id: 'path', name: 'Footpath', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
   { id: 'shared', name: 'Shared path', key: '3', unit: '/m²', line: true, color: 'rgba(200,206,196,0.85)' },
   { id: 'cycleway', name: 'Cycleway', key: '4', unit: '/m²', line: true, color: 'rgba(176,74,60,0.8)' },
-  { id: 'fence', name: 'Fence', key: '5', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
-  { id: 'hedge', name: 'Hedge', key: '6', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
-  { id: 'flowers', name: 'Flowerbed', key: '7', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
-  { id: 'sign', name: '"Keep off" sign', key: '8', unit: '' },
-  { id: 'turf', name: 'Re-turf', key: '9', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
-  { id: 'bulldoze', name: 'Bulldoze', key: '0', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
+  { id: 'crossing', name: 'Zebra crossing', key: '5', unit: '/m²', color: 'rgba(255,255,255,0.75)' },
+  { id: 'parking', name: 'Bike parking', key: '6', unit: '' },
+  { id: 'fence', name: 'Fence', key: '7', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
+  { id: 'hedge', name: 'Hedge', key: '8', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
+  { id: 'flowers', name: 'Flowerbed', key: '9', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
+  { id: 'sign', name: '"Keep off" sign', key: '0', unit: '' },
+  { id: 'turf', name: 'Re-turf', key: '-', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
+  { id: 'bulldoze', name: 'Bulldoze', key: '=', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
 ];
 const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 
@@ -2409,7 +2556,7 @@ function setTool(id) {
   ui.tool = id; drag = null; ui.preview = null;
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
   const t = toolById[id];
-  const brushable = ['path', 'shared', 'cycleway', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  const brushable = ['path', 'shared', 'cycleway', 'crossing', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
   $('brush-seg').classList.toggle('disabled', !brushable);
   $('mode-seg').classList.toggle('disabled', !t.line);
   $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
@@ -2418,10 +2565,12 @@ function setTool(id) {
     path: 'Footpath: for people on foot. Cyclists will ride it if there is nothing better, and nobody enjoys that.',
     shared: 'Shared path: walkers and cyclists together. Cheaper than two routes, but busy ones get near-misses.',
     cycleway: 'Cycleway: bikes only, fast and safe. Walkers keep off it unless it saves them a long way.',
-    fence: 'Drag to build a fence. Most people walk around it. Not all.',
     hedge: 'Hedges are cheaper than fences, until someone pushes through.',
     flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
     sign: 'Click the lawn to place a sign. Careful people obey it. Teenagers take it as a dare.',
+    crossing: 'Paint over a cycleway where a path crosses it. Bikes give way there, so nobody gets clipped.',
+    parking: 'Click near an entrance (dashed circles) to install a bike rack for 8 bikes. Cyclists hate having nowhere to lock up.',
+    fence: 'Fences are the cheapest way to steer people. Most walk around. Some hop it and grumble.',
     turf: 'Paint over worn patches to re-turf them. People will wear them in again if it is their route.',
     bulldoze: `Drag over things you built for a 50% refund. Removing existing features costs $${PRICES.bulldoze}/m².`,
   };
@@ -2504,6 +2653,12 @@ function onDown(e) {
     return;
   }
   $('view').setPointerCapture(e.pointerId);
+  if (t === 'parking') {
+    const r = sim.placeRack(Math.floor(c.x), Math.floor(c.y));
+    hint(r.ok ? `Bike rack installed at the ${r.gate}.` : r.reason, 2600);
+    updateHud(true);
+    return;
+  }
   if (t === 'sign') {
     const x = Math.floor(c.x), y = Math.floor(c.y);
     const r = sim.placeSign(x, y);
@@ -2520,7 +2675,7 @@ function onMove(e) {
   const t = ui.tool;
   if (t === 'inspect') { inspectHover(c); return; }
   $('tooltip').hidden = true;
-  if (t === 'sign') { ui.preview = null; return; }
+  if (t === 'sign' || t === 'parking') { ui.preview = null; return; }
   if (drag?.line) {
     drag.b = e.shiftKey ? c : snapLine(drag.a, c);
     const cells = cellsAlong(drag.a, drag.b, ui.brush);
@@ -2553,10 +2708,11 @@ function applyFree(a, b) {
   drag.spent += r.spent; drag.n += r.n; drag.short = drag.short || r.short;
   if (r.n) ui.forceGround = true;
   if (ui.tool === 'bulldoze' && sim.removeSignNear(b.x, b.y)) hint('Sign removed. Half refunded.', 2000);
+  if (ui.tool === 'bulldoze' && sim.removeRackNear(b.x, b.y)) hint('Bike rack removed. Half refunded.', 2000);
 }
 
 function report(r) {
-  const name = { path: 'footpath', shared: 'shared path', cycleway: 'cycleway', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
+  const name = { path: 'footpath', shared: 'shared path', cycleway: 'cycleway', crossing: 'zebra crossing', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
   if (r.n) hint(`${r.n} m² of ${name} · ${r.spent < 0 ? `${money(-r.spent)} refunded` : money(r.spent)}`, 2600);
   if (r.short) toast('Over budget', 'The Committee has declined to fund the rest. Bulldoze something for a refund, or build smarter.', 'warn');
   updateHud(true);
@@ -2597,6 +2753,7 @@ function inspectHover(c) {
       [T.PATH]: sim.owned[i] ? 'Footpath (yours)' : 'Footpath (existing)',
       [T.SHARED]: sim.owned[i] ? 'Shared path (yours)' : 'Shared path',
       [T.CYCLEWAY]: sim.owned[i] ? 'Cycleway (yours)' : 'Cycleway',
+      [T.CROSSING]: 'Zebra crossing',
       [T.PLAZA]: 'Paving', [T.GATE]: `Entrance: ${sim.gates[sim.gateOf[i] - 1]?.label ?? ''}${sim.gates[sim.gateOf[i] - 1]?.cycle ? ' (cycle route)' : ''}`,
       [T.WATER]: 'Water. Nobody walks here. Yet.', [T.FENCE]: 'Fence', [T.WALL]: 'Boundary wall',
       [T.HEDGE]: sim.health[i] > 0.15 ? `Hedge · ${Math.round(sim.health[i] * 100)}% intact` : 'Hole in the hedge',
@@ -2685,9 +2842,9 @@ function handleEvents() {
   for (const e of sim.drainEvents()) {
     if (e.kind === 'say') {
       if (ui.speed > 4 || ui.bubbles.length >= 4) continue;
-      const w = sim.walkers.find((x) => x.id === e.id);
-      if (!w) continue;
-      ui.bubbles.push({ id: e.id, text: e.text, x: w.x, y: w.y, born: performance.now(), life: 3.2 });
+      const w = e.id ? sim.walkers.find((x) => x.id === e.id) : null;
+      if (!w && e.x == null) continue;
+      ui.bubbles.push({ id: e.id || 0, text: e.text, x: w ? w.x : e.x, y: w ? w.y : e.y, born: performance.now(), life: 3.2 });
     } else if (e.kind === 'submission') {
       addSubmission(e);
     } else if (e.kind === 'toast') {

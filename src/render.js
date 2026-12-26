@@ -1,4 +1,4 @@
-import { W, H, N, T, IS_PAVED, DAY_START, DAY_HOURS, DAY_SECONDS } from './sim.js';
+import { W, H, N, T, IS_PAVED, DAY_START, DAY_HOURS, DAY_SECONDS, RACK_CAP, RACK_REACH } from './sim.js';
 import { PERSONAS } from './personas.js';
 import { mulberry32 } from './rng.js';
 
@@ -29,6 +29,7 @@ SURFACE[T.PLAZA] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.GATE] = [214, 206, 188, 162, 150, 125];
 SURFACE[T.SHARED] = [190, 196, 190, 128, 136, 130];
 SURFACE[T.CYCLEWAY] = [170, 70, 56, 112, 44, 36];
+SURFACE[T.CROSSING] = [72, 75, 80, 48, 50, 54];
 
 const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
 
@@ -136,6 +137,31 @@ export class Renderer {
         if (around < 3) continue;
         this.drawMarking(g, (x + 0.5) * s, (y + 0.5) * s, s, t === T.SHARED);
       }
+    }
+
+    // zebra crossings: white bars running along the cycleway, so walkers step across them
+    for (let i = 0; i < N; i++) {
+      if (type[i] !== T.CROSSING) continue;
+      const x = i % W, y = (i / W) | 0;
+      // Cycleway direction from neighbouring cycleway cells (orientation averaged on the doubled angle).
+      let c2 = 0, s2 = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if (!dx && !dy) continue;
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const nt = type[ny * W + nx];
+        const wgt = (nt === T.CYCLEWAY ? 1 : nt === T.CROSSING ? 0.6 : 0) / Math.hypot(dx, dy);
+        if (!wgt) continue;
+        const a = Math.atan2(dy, dx) * 2;
+        c2 += Math.cos(a) * wgt; s2 += Math.sin(a) * wgt;
+      }
+      const phi = c2 || s2 ? Math.atan2(s2, c2) / 2 : 0;
+      g.save();
+      g.beginPath(); g.rect(x * s, y * s, s, s); g.clip();
+      g.translate((x + 0.5) * s, (y + 0.5) * s); g.rotate(phi);
+      g.fillStyle = 'rgba(248,248,244,0.95)';
+      for (const off of [-0.27, 0.23]) g.fillRect(-s, off * s, s * 2, s * 0.2);
+      g.restore();
     }
 
     // walls
@@ -388,6 +414,8 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
+    if (ui.tool === 'parking') this.drawRackReach(ctx, sim, s);
+
     // followed walker's route so far
     if (ui.trail?.length > 1) {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.22); ctx.setLineDash([s * 0.5, s * 0.45]); ctx.lineCap = 'round';
@@ -400,6 +428,7 @@ export class Renderer {
     for (const w of sim.walkers) this.drawWalker(ctx, w, s, w.id === ui.hoverId);
 
     ctx.drawImage(this.canopyC, 0, 0);
+    for (const r of sim.racks) this.drawRack(ctx, r, s);   // above canopies so racks under trees stay visible
 
     // gate pins
     if (!ui.hideGates) this.drawGates(ctx, sim, s);
@@ -466,6 +495,44 @@ export class Renderer {
     if (hover) {
       ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(2, s * 0.15);
       ctx.beginPath(); ctx.arc(x, y - lift, s * 1.1, 0, 7); ctx.stroke();
+    }
+  }
+
+  drawRackReach(ctx, sim, s) {
+    ctx.save();
+    ctx.setLineDash([s * 0.6, s * 0.5]);
+    ctx.lineWidth = Math.max(1.5, s * 0.14);
+    for (const g of sim.gates) {
+      if (g.cycle) continue;
+      ctx.strokeStyle = 'rgba(242,194,48,0.85)'; ctx.fillStyle = 'rgba(242,194,48,0.1)';
+      ctx.beginPath(); ctx.arc(g.cx * s, g.cy * s, RACK_REACH * s, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // A row of four steel hoops; each parked bike shows as a small bike leaning in.
+  drawRack(ctx, r, s) {
+    const x = r.x * s, y = r.y * s, w = s * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x - w / 2 + s * 0.15, y - s * 0.2 + s * 0.2, w, s * 0.5);
+    ctx.fillStyle = '#5d636b'; ctx.fillRect(x - w / 2, y - s * 0.2, w, s * 0.4);
+    ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = Math.max(1, s * 0.12);
+    for (let k = 0; k < 4; k++) {
+      const hx = x - w / 2 + (k + 0.5) * (w / 4);
+      ctx.beginPath(); ctx.moveTo(hx, y - s * 0.35); ctx.lineTo(hx, y + s * 0.35); ctx.stroke();
+    }
+    const n = Math.min(RACK_CAP, r.parked.length);
+    const cols = ['#e5b400', '#2f5fd0', '#e0245e', '#159f92', '#ff7a1a', '#7a7f87', '#9b5fc9', '#2a2a2a'];
+    for (let k = 0; k < n; k++) {
+      const side = k % 2 ? 1 : -1, slot = k >> 1;
+      const bx = x - w / 2 + (slot + 0.5) * (w / 4), by = y + side * s * 0.75;
+      ctx.strokeStyle = cols[k]; ctx.lineWidth = Math.max(1.5, s * 0.2); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(bx, by - s * 0.65); ctx.lineTo(bx, by + s * 0.65); ctx.stroke();
+      ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1, s * 0.08);
+      ctx.beginPath(); ctx.moveTo(bx - s * 0.22, by - side * s * 0.25); ctx.lineTo(bx + s * 0.22, by - side * s * 0.25); ctx.stroke();
+    }
+    if (n >= RACK_CAP) {
+      ctx.fillStyle = '#b8322a'; ctx.beginPath(); ctx.arc(x + w / 2 + s * 0.3, y - s * 0.5, s * 0.32, 0, 7); ctx.fill();
     }
   }
 
