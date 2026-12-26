@@ -1,11 +1,31 @@
 // Headless balance check: plays each level with a couple of strategies for 30 days.
-import { Sim, DAY_SECONDS, INSPECTION_DAY } from '../src/sim.js';
+import { Sim, W, INSPECTION_DAY } from '../src/sim.js';
+
+// 2 m wide straight line of cells between two points.
+function lineCells(a, b) {
+  const set = new Set(), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  for (let k = 0; k <= L * 3; k++) {
+    const px = a[0] + ((b[0] - a[0]) * k) / (L * 3), py = a[1] + ((b[1] - a[1]) * k) / (L * 3);
+    for (let y = Math.floor(py - 1); y <= Math.floor(py + 1); y++)
+      for (let x = Math.floor(px - 1); x <= Math.floor(px + 1); x++)
+        if ((x + 0.5 - px) ** 2 + (y + 0.5 - py) ** 2 <= 1.1) set.add(y * W + x);
+  }
+  return [...set];
+}
 import { LEVELS } from '../src/levels.js';
 import { inspect } from '../src/report.js';
 
 const only = process.argv[2];
 const strategies = {
   nothing: () => {},
+  cycleNet: (sim) => {
+    if (sim.day === 1 && !sim._net) {
+      sim._net = true;
+      const [a, b] = sim.gates.filter((g) => g.cycle);
+      sim.build('cycleway', lineCells([a.cx, a.cy], [b.cx, b.cy]));
+    }
+    if ((sim.day === 4 || sim.day === 10) && sim._d !== sim.day) { sim._d = sim.day; sim.paveTrails(0.5); sim.totals.pavedTrails = true; }
+  },
   core: (sim) => {
     if ([4, 9, 15].includes(sim.day) && sim._c !== sim.day) { sim._c = sim.day; sim.paveTrails(0.75); sim.totals.pavedTrails = true; }
   },

@@ -253,7 +253,7 @@ kbd { font: 600 0.72em var(--f-data); border: 1px solid currentColor; border-rad
 .memo-head { font: 600 11px var(--f-data); letter-spacing: 0.14em; color: #6b5a1a; margin: 0 0 6px; }
 .memo h2 { font: 32px/1.1 var(--f-display); margin: 0 0 14px; text-wrap: balance; }
 .memo p { margin: 0 0 12px; max-width: 62ch; }
-.memo-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
+.memo-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
 .memo-facts div { border-top: 2px solid var(--ink); padding-top: 6px; }
 .memo-facts dt { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #5f6c5a; }
 .memo-facts dd { margin: 0; font: 600 17px var(--f-data); }
@@ -830,6 +830,18 @@ function sampleField(f, x, y) {
 const rawCurve = (h) => 0.3 + 1.5 * gauss(h, 8.1, 1) + 0.8 * gauss(h, 12.6, 0.9) + 1.3 * gauss(h, 17.4, 1.2);
 const CURVE_NORM = (() => { let s = 0; for (let i = 0; i < 300; i++) s += rawCurve(DAY_START + (i / 300) * DAY_HOURS); return s / 300; })();
 const dayCurve = (h) => rawCurve(h) / CURVE_NORM;
+
+// Expected number of cyclist trips per day for a level (spawn rate x cyclist share, over the day).
+function cyclistsPerDay(level) {
+  let bikes = 0, all = 0;
+  for (let k = 0; k < 300; k++) {
+    const h = DAY_START + ((k + 0.5) / 300) * DAY_HOURS, c = dayCurve(h);
+    let tot = 0, bike = 0;
+    for (const [p, m] of Object.entries(level.mix)) { const w = m * PERSONAS[p].pref(h); tot += w; if (PERSONAS[p].bike) bike += w; }
+    bikes += c * (bike / tot); all += c;
+  }
+  return Math.round((level.tripsPerDay * bikes) / all);
+}
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -1447,7 +1459,7 @@ function buildLevel(sim, level) {
   sim.computeSigns();
 }
 
-return { W, H, N, T, IS_PAVED, IS_ROUTE, DAY_SECONDS, DAY_START, DAY_HOURS, INSPECTION_DAY, PATH_COST, PROFILES, PRICES, dayCurve, dijkstra, Sim };
+return { W, H, N, T, IS_PAVED, IS_ROUTE, DAY_SECONDS, DAY_START, DAY_HOURS, INSPECTION_DAY, PATH_COST, PROFILES, PRICES, dayCurve, dijkstra, cyclistsPerDay, Sim };
 })();
 
 const __levels = (() => {
@@ -1469,7 +1481,7 @@ const LEVELS = [
       'The Committee has acquired a rectangle of grass. Residents cut across it to the dairy, the bus stop and the apartments.',
       'Lay paths so people use them and the lawn survives to day 30. Budget is tight. Watching before you build is free.',
     ],
-    budget: 14000,
+    budget: 26000,
     tripsPerDay: 170,
     mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1, cyclist: 1.6 },
     build(b, T) {
@@ -1492,7 +1504,7 @@ const LEVELS = [
       'The forecourt has an award-winning "Serpentine Promenade", designed to encourage mindful movement. In practice it encourages mud.',
       'Thousands of commuters dash between the station, the buses, the café and the Park & Ride. You can bulldoze the Promenade, but the architect will hear about it.',
     ],
-    budget: 18000,
+    budget: 32000,
     tripsPerDay: 300,
     mix: { commuter: 6, student: 2, cyclist: 3, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
     build(b, T) {
@@ -1526,7 +1538,7 @@ const LEVELS = [
       'The Quad was laid out in 1926 with a perimeter path. Nobody has walked the perimeter since 1927.',
       'The Vice-Chancellor has just planted flowerbeds right across the diagonals. Twelve hundred students have a 9am lecture.',
     ],
-    budget: 22000,
+    budget: 36000,
     tripsPerDay: 320,
     mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 2.2, commuter: 1 },
     build(b, T) {
@@ -1564,7 +1576,7 @@ const LEVELS = [
       'A much-loved reserve with a duck pond, a fenced playground, public toilets and a school gate that floods with families twice a day.',
       'The loop path around the pond is lovely. It just doesn\'t go anywhere anyone needs to go.',
     ],
-    budget: 20000,
+    budget: 32000,
     tripsPerDay: 230,
     mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1, cyclist: 1.8 },
     build(b, T) {
@@ -2244,7 +2256,7 @@ return { wornShare, lawnHealth, recentDays, inspect, achievements };
 })();
 
 const __main = (() => {
-const { Sim, W, H, N, T, PRICES, DAY_START, DAY_HOURS, DAY_SECONDS, INSPECTION_DAY } = __sim;
+const { Sim, W, H, N, T, PRICES, DAY_START, DAY_HOURS, DAY_SECONDS, INSPECTION_DAY, cyclistsPerDay } = __sim;
 const { LEVELS } = __levels;
 const { PERSONAS } = __personas;
 const { Renderer } = __render;
@@ -2317,7 +2329,7 @@ function buildTitle() {
     b.type = 'button'; b.className = 'level-card'; b.id = `level-${lvl.id}`;
     const g = best[lvl.id];
     b.innerHTML = `<h3>${lvl.name}</h3><span class="badge ${g ? '' : 'none'}">${g || 'new'}</span>
-      <p>${lvl.subtitle}</p><span class="lc-meta">${lvl.sandbox ? 'Unlimited budget' : `Budget ${money(lvl.budget)}`} · ${lvl.tripsPerDay} walkers a day</span>`;
+      <p>${lvl.subtitle}</p><span class="lc-meta">${lvl.sandbox ? 'Unlimited budget' : `Budget ${money(lvl.budget)}`} · ${lvl.tripsPerDay} trips a day · ${cyclistsPerDay(lvl)} by bike</span>`;
     b.addEventListener('click', () => showBrief(i));
     cards.appendChild(b);
   });
@@ -2349,6 +2361,7 @@ function showBrief(i) {
   $('brief-facts').innerHTML = `
     <div><dt>Budget</dt><dd>${lvl.sandbox ? 'Unlimited' : money(lvl.budget)}</dd></div>
     <div><dt>Footfall</dt><dd>${lvl.tripsPerDay}/day</dd></div>
+    <div><dt>Cyclists</dt><dd>${cyclistsPerDay(lvl)}/day</dd></div>
     <div><dt>Inspection</dt><dd>Day ${INSPECTION_DAY}</dd></div>`;
   $('brief').hidden = false;
   $('brief-go').focus();

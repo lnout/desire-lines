@@ -162,6 +162,18 @@ const rawCurve = (h) => 0.3 + 1.5 * gauss(h, 8.1, 1) + 0.8 * gauss(h, 12.6, 0.9)
 const CURVE_NORM = (() => { let s = 0; for (let i = 0; i < 300; i++) s += rawCurve(DAY_START + (i / 300) * DAY_HOURS); return s / 300; })();
 export const dayCurve = (h) => rawCurve(h) / CURVE_NORM;
 
+// Expected number of cyclist trips per day for a level (spawn rate x cyclist share, over the day).
+export function cyclistsPerDay(level) {
+  let bikes = 0, all = 0;
+  for (let k = 0; k < 300; k++) {
+    const h = DAY_START + ((k + 0.5) / 300) * DAY_HOURS, c = dayCurve(h);
+    let tot = 0, bike = 0;
+    for (const [p, m] of Object.entries(level.mix)) { const w = m * PERSONAS[p].pref(h); tot += w; if (PERSONAS[p].bike) bike += w; }
+    bikes += c * (bike / tot); all += c;
+  }
+  return Math.round((level.tripsPerDay * bikes) / all);
+}
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 function freshDay() {

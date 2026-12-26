@@ -1,4 +1,4 @@
-import { Sim, W, H, N, T, PRICES, DAY_START, DAY_HOURS, DAY_SECONDS, INSPECTION_DAY } from './sim.js';
+import { Sim, W, H, N, T, PRICES, DAY_START, DAY_HOURS, DAY_SECONDS, INSPECTION_DAY, cyclistsPerDay } from './sim.js';
 import { LEVELS } from './levels.js';
 import { PERSONAS } from './personas.js';
 import { Renderer } from './render.js';
@@ -72,7 +72,7 @@ function buildTitle() {
     b.type = 'button'; b.className = 'level-card'; b.id = `level-${lvl.id}`;
     const g = best[lvl.id];
     b.innerHTML = `<h3>${lvl.name}</h3><span class="badge ${g ? '' : 'none'}">${g || 'new'}</span>
-      <p>${lvl.subtitle}</p><span class="lc-meta">${lvl.sandbox ? 'Unlimited budget' : `Budget ${money(lvl.budget)}`} · ${lvl.tripsPerDay} walkers a day</span>`;
+      <p>${lvl.subtitle}</p><span class="lc-meta">${lvl.sandbox ? 'Unlimited budget' : `Budget ${money(lvl.budget)}`} · ${lvl.tripsPerDay} trips a day · ${cyclistsPerDay(lvl)} by bike</span>`;
     b.addEventListener('click', () => showBrief(i));
     cards.appendChild(b);
   });
@@ -104,6 +104,7 @@ function showBrief(i) {
   $('brief-facts').innerHTML = `
     <div><dt>Budget</dt><dd>${lvl.sandbox ? 'Unlimited' : money(lvl.budget)}</dd></div>
     <div><dt>Footfall</dt><dd>${lvl.tripsPerDay}/day</dd></div>
+    <div><dt>Cyclists</dt><dd>${cyclistsPerDay(lvl)}/day</dd></div>
     <div><dt>Inspection</dt><dd>Day ${INSPECTION_DAY}</dd></div>`;
   $('brief').hidden = false;
   $('brief-go').focus();
