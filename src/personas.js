@@ -36,7 +36,7 @@ export const PERSONAS = {
     pref: (h) => 0.1 + 1.6 * gauss(h, 15.4, 0.9) + 0.8 * gauss(h, 20, 1.2),
   },
   cyclist: {
-    label: 'Cyclist', color: '#e5b400', profile: 'wheels', speed: 4.3, wobble: 0.01, bike: true,
+    label: 'Cyclist', color: '#e5b400', profile: 'cycle', speed: 4.3, wobble: 0.01, bike: true,
     detourTol: 0.5, grassHate: 0.65, hopHate: 1, mudHate: 0.7, ages: [16, 70],
     pref: (h) => 0.3 + 1.4 * (gauss(h, 8, 1) + gauss(h, 17.5, 1.1)),
   },
@@ -64,12 +64,14 @@ const LINES = {
     grass: ['Well, I never. No path!', 'My hip does not like this lawn.', "In my day there'd be a path here."],
     path: ['Lovely bit of paving, this.', 'Ooh, nice and level.', "I'm writing to the Council. To say thanks."],
     sign: ['Quite right. Keep off the grass.', 'Good sign. Very legible.'],
+    cycleway: ['Is this for bikes? It is very red.', 'I shall walk on the edge.'],
     detour: ["I'll take the long way. I've got all day.", 'The scenic route. How nice.'],
     mud: ['These are my good shoes!'],
   },
   jogger: {
     spawn: ['Five more k.', "In the zone. Don't talk to me."],
     grass: ['Soft surface! Good for the knees.', 'Strava says go straight.'],
+    cycleway: ['Cycleway? Running counts.'],
     path: ['Personal best incoming!', 'On your left!'],
     hop: ['Hurdles! Love it.'],
   },
@@ -96,9 +98,12 @@ const LINES = {
   cyclist: {
     spawn: ['Ding ding!'],
     grass: ['Where\'s the cycleway?!', 'My tyres did NOT consent to this.', 'Is this a gravel ride now?'],
-    path: ['Shared path! Ding ding!', 'Finally, some infrastructure.', 'Smooth as.'],
+    path: ['Smooth as.'],
     detour: ['This network has gaps.', 'Missing link. As usual.'],
     hop: ['Lifting the bike over. Again.'],
+    footpath: ['Footpath again. Sorry, sorry!', 'No cycleway, so... footpath.', 'Excuse me. Sorry. Excuse me.'],
+    cycleway: ['Proper cycleway! Love it.', 'Now THIS is infrastructure.', 'Wheee!', 'Separated! From people! Bliss.'],
+    shared: ['Shared path! Ding ding!', 'Bit busy, but it goes the right way.'],
   },
   parent: {
     grass: ['Do you know how hard it is to push a pram on grass?', 'Bumpy bumpy bumpy...', 'This lawn is not pram-rated.'],
@@ -146,6 +151,12 @@ export function submission(rng, trip, fromLabel, toLabel) {
     if (persona === 'jogger' || persona === 'teen') add(3, 'Love the new fence. Great for hurdles. Please add more.', 5);
     if (P.profile === 'wheels') add(5, 'I had to lift my bike over your fence. My back has filed its own submission.', 1);
   }
+  if (trip.conflicts > 0) {
+    if (P.profile === 'cycle') add(5, 'Spent my whole ride dinging my bell at pedestrians. Please give bikes their own space.', 2);
+    else add(5, 'Nearly flattened by a cyclist. Lovely park otherwise.', 2);
+  }
+  if (P.profile === 'cycle' && trip.cyclewayFrac > 0.6 && grassFrac < 0.1) add(6, 'A continuous, separated cycleway through a park. I wept. Five stars.', 5);
+  if (P.profile === 'cycle' && trip.footpathFrac > 0.4) add(5, `Had to ride the footpath from the ${fromLabel} to the ${toLabel}. Nobody enjoyed it, least of all me.`, 2);
   if (trampled > 0) add(4, 'Lovely flowerbed. Shame it was planted on the desire line.', 3);
   if (sawSign && P.profile === 'rebel') add(4, 'I saw the sign. It opened up my eyes. I still walked on the grass.', 4);
   if (sawSign && P.profile === 'careful') add(3, 'Thank you for the "Keep off the grass" sign. Now please give me something else to walk on.', 3);

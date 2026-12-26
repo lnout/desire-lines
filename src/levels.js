@@ -4,6 +4,9 @@
 const ellipsePts = (cx, cy, rx, ry, n = 48) =>
   Array.from({ length: n + 1 }, (_, k) => [cx + rx * Math.cos((k / n) * Math.PI * 2), cy + ry * Math.sin((k / n) * Math.PI * 2)]);
 
+// A cycle route arriving at the park boundary. Mostly cyclists use it.
+const CYCLE = { cycle: true, weight: 0.12, attract: { cyclist: 40, jogger: 3 } };
+
 export const LEVELS = [
   {
     id: 'pocket',
@@ -15,7 +18,7 @@ export const LEVELS = [
     ],
     budget: 14000,
     tripsPerDay: 170,
-    mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1 },
+    mix: { commuter: 3, retiree: 2, dogwalker: 2, student: 1, jogger: 1, parent: 1, teen: 1, cyclist: 1.6 },
     build(b, T) {
       b.building(62, 53, 16, 10, 'Dairy', '#e7c873');
       for (const [x, y] of [[30, 20], [52, 13], [72, 31], [38, 46], [82, 46], [17, 28], [60, 40], [44, 30], [86, 22], [9, 54]]) b.tree(x, y);
@@ -24,6 +27,8 @@ export const LEVELS = [
       b.gate('Apartments', 95, 10, 1, 5, { weight: 1.3 });
       b.gate('Dairy', 67, 52, 4, 1, { weight: 1.1, attract: { teen: 2, student: 1.5 } });
       b.gate('Lane', 20, 63, 4, 1, { weight: 0.7 });
+      b.gate('Cycle route W', 0, 17, 1, 4, CYCLE);
+      b.gate('Cycle route E', 95, 47, 1, 4, CYCLE);
     },
   },
   {
@@ -36,7 +41,7 @@ export const LEVELS = [
     ],
     budget: 18000,
     tripsPerDay: 300,
-    mix: { commuter: 6, student: 2, cyclist: 2, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
+    mix: { commuter: 6, student: 2, cyclist: 3, retiree: 1, parent: 1, teen: 1, jogger: 0.5 },
     build(b, T) {
       b.building(18, 1, 60, 11, 'Train Station', '#c07a5a');
       b.building(84, 26, 11, 15, 'Café', '#d9a066');
@@ -56,6 +61,8 @@ export const LEVELS = [
       b.gate('Bus stop B', 76, 63, 8, 1, { weight: 1.5 });
       b.gate('Café', 83, 31, 1, 5, { weight: 0.9, attract: { retiree: 3, parent: 2, commuter: 0.6 } });
       b.gate('Park & Ride', 0, 24, 1, 7, { weight: 1.2, attract: { commuter: 1.6, cyclist: 0.3 } });
+      b.gate('Cycleway W', 0, 44, 1, 4, CYCLE);
+      b.gate('Cycleway E', 95, 49, 1, 4, CYCLE);
     },
   },
   {
@@ -68,7 +75,7 @@ export const LEVELS = [
     ],
     budget: 22000,
     tripsPerDay: 320,
-    mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 1, commuter: 1 },
+    mix: { student: 7, teen: 1, retiree: 1, jogger: 1, cyclist: 2.2, commuter: 1 },
     build(b, T) {
       b.building(30, 1, 36, 10, 'Library', '#a9b6c2');
       b.building(86, 16, 9, 32, 'Lecture Theatre', '#c9a27e');
@@ -92,6 +99,8 @@ export const LEVELS = [
       b.gate('Café', 45, 53, 6, 1, { weight: 1, peaks: [12.5], attract: { retiree: 2 } });
       b.gate('Halls', 14, 63, 6, 1, { weight: 1.4, peaks: [8.5, 21] });
       b.gate('Bus stop', 74, 63, 6, 1, { weight: 1.2, attract: { commuter: 3 }, peaks: [8.3, 17] });
+      b.gate('Cycle route W', 0, 49, 1, 4, CYCLE);
+      b.gate('Cycle route E', 95, 52, 1, 4, CYCLE);
     },
   },
   {
@@ -104,7 +113,7 @@ export const LEVELS = [
     ],
     budget: 20000,
     tripsPerDay: 230,
-    mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1 },
+    mix: { dogwalker: 4, parent: 3, retiree: 2, teen: 2, jogger: 2, student: 1, commuter: 1, cyclist: 1.8 },
     build(b, T) {
       b.ellipse(T.WATER, 34, 30, 12, 8);
       b.line(T.PATH, ellipsePts(34, 30, 16.5, 12), 2);
@@ -124,6 +133,8 @@ export const LEVELS = [
       b.gate('Oak Ave', 0, 46, 1, 5, { weight: 1 });
       b.gate('Bus stop', 95, 10, 1, 5, { weight: 1, attract: { commuter: 3 } });
       b.gate('Dairy', 8, 63, 5, 1, { weight: 0.8, attract: { teen: 2 } });
+      b.gate('Cycleway W', 0, 8, 1, 4, CYCLE);
+      b.gate('Cycleway E', 95, 52, 1, 4, CYCLE);
     },
   },
   {
@@ -134,7 +145,7 @@ export const LEVELS = [
     budget: 10_000_000,
     sandbox: true,
     tripsPerDay: 260,
-    mix: { commuter: 2, retiree: 1, jogger: 1, dogwalker: 1, student: 1, teen: 1, cyclist: 1, parent: 1 },
+    mix: { commuter: 2, retiree: 1, jogger: 1, dogwalker: 1, student: 1, teen: 1, cyclist: 1.6, parent: 1 },
     build(b) {
       for (const [x, y] of [[48, 32], [24, 20], [72, 44]]) b.tree(x, y, 3);
       b.gate('North', 46, 0, 5, 1);
@@ -143,6 +154,8 @@ export const LEVELS = [
       b.gate('East', 95, 29, 1, 5);
       b.gate('NE corner', 88, 0, 5, 1, { weight: 0.8 });
       b.gate('SW corner', 0, 56, 1, 5, { weight: 0.8 });
+      b.gate('Cycle route W', 0, 12, 1, 4, CYCLE);
+      b.gate('Cycle route E', 95, 46, 1, 4, CYCLE);
     },
   },
 ];

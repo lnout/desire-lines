@@ -12,6 +12,8 @@ const money = (v) => (v >= 1e6 ? '∞' : `$${Math.round(v).toLocaleString('en-NZ
 const ICONS = {
   inspect: '<path d="M6 3l12 9-5.5 1.2L16 19l-2.4 1.2-3-5.8L6 18z" fill="currentColor"/>',
   path: '<rect x="3" y="3" width="8" height="8" rx="1" fill="#dcd4c2"/><rect x="13" y="3" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="3" y="13" width="8" height="8" rx="1" fill="#cdc4b0"/><rect x="13" y="13" width="8" height="8" rx="1" fill="#dcd4c2"/>',
+  shared: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#c9cdc4"/><path d="M12 5v14" stroke="#8a8f88" stroke-width="1.4" stroke-dasharray="2.5 2"/><circle cx="7" cy="10" r="1.6" fill="#4b5150"/><path d="M7 12v4M5.5 13.5h3" stroke="#4b5150" stroke-width="1.3"/><circle cx="15.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><circle cx="19.2" cy="14.5" r="1.9" fill="none" stroke="#4b5150" stroke-width="1.2"/><path d="M15.2 14.5l2-3h2" stroke="#4b5150" stroke-width="1.2" fill="none"/>',
+  cycleway: '<rect x="2" y="4" width="20" height="16" rx="2" fill="#b04a3c"/><circle cx="8" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="14" r="3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M8 14l3-5h4l1 5M11 9h-1.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/>',
   fence: '<g fill="#b98a5a"><rect x="4" y="4" width="3" height="17"/><rect x="10.5" y="4" width="3" height="17"/><rect x="17" y="4" width="3" height="17"/><rect x="2" y="8" width="20" height="2.4"/><rect x="2" y="14" width="20" height="2.4"/></g>',
   hedge: '<g fill="#5e9a4a"><circle cx="7" cy="14" r="5"/><circle cx="17" cy="14" r="5"/><circle cx="12" cy="10" r="6"/></g><circle cx="10" cy="8" r="2" fill="#8fd47a"/>',
   flowers: '<g fill="#f06aa0"><circle cx="12" cy="6.5" r="3"/><circle cx="17.5" cy="11" r="3"/><circle cx="6.5" cy="11" r="3"/><circle cx="9" cy="16.5" r="3"/><circle cx="15" cy="16.5" r="3"/></g><circle cx="12" cy="12" r="2.6" fill="#ffd23f"/>',
@@ -21,13 +23,15 @@ const ICONS = {
 };
 const TOOLS = [
   { id: 'inspect', name: 'Look', key: '1' },
-  { id: 'path', name: 'Path', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
-  { id: 'fence', name: 'Fence', key: '3', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
-  { id: 'hedge', name: 'Hedge', key: '4', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
-  { id: 'flowers', name: 'Flowerbed', key: '5', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
-  { id: 'sign', name: '"Keep off" sign', key: '6', unit: '' },
-  { id: 'turf', name: 'Re-turf', key: '7', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
-  { id: 'bulldoze', name: 'Bulldoze', key: '8', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
+  { id: 'path', name: 'Footpath', key: '2', unit: '/m²', line: true, color: 'rgba(240,232,210,0.75)' },
+  { id: 'shared', name: 'Shared path', key: '3', unit: '/m²', line: true, color: 'rgba(200,206,196,0.85)' },
+  { id: 'cycleway', name: 'Cycleway', key: '4', unit: '/m²', line: true, color: 'rgba(176,74,60,0.8)' },
+  { id: 'fence', name: 'Fence', key: '5', unit: '/m', line: true, color: 'rgba(160,110,60,0.75)' },
+  { id: 'hedge', name: 'Hedge', key: '6', unit: '/m', line: true, color: 'rgba(60,120,50,0.8)' },
+  { id: 'flowers', name: 'Flowerbed', key: '7', unit: '/m²', line: true, color: 'rgba(240,106,160,0.7)' },
+  { id: 'sign', name: '"Keep off" sign', key: '8', unit: '' },
+  { id: 'turf', name: 'Re-turf', key: '9', unit: '/m²', color: 'rgba(120,200,90,0.6)' },
+  { id: 'bulldoze', name: 'Bulldoze', key: '0', unit: '/m²', color: 'rgba(242,194,48,0.55)' },
 ];
 const toolById = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 
@@ -44,7 +48,7 @@ const TIPS = [
 
 // ------------------------------------------------------------------ state
 const ui = {
-  tool: 'inspect', brush: 2, mode: 'line', speed: 1, prevSpeed: 1, heat: false,
+  tool: 'inspect', brush: 2, mode: 'line', speed: 1, prevSpeed: 1, heat: 0,
   bubbles: [], preview: null, hoverId: 0, forceGround: true, followId: 0, trail: [], trailAt: 0,
 };
 let sim = null, levelIdx = 0, renderer = null, acc = 0, last = performance.now();
@@ -147,13 +151,15 @@ function setTool(id) {
   ui.tool = id; drag = null; ui.preview = null;
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === id));
   const t = toolById[id];
-  const brushable = ['path', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
+  const brushable = ['path', 'shared', 'cycleway', 'fence', 'hedge', 'flowers', 'turf', 'bulldoze'].includes(id);
   $('brush-seg').classList.toggle('disabled', !brushable);
   $('mode-seg').classList.toggle('disabled', !t.line);
   $('view').className = id === 'inspect' ? 'cursor-inspect' : 'cursor-build';
   $('tooltip').hidden = true;
   const hints = {
-    path: 'Drag to lay a path. People take it if it goes their way.',
+    path: 'Footpath: for people on foot. Cyclists will ride it if there is nothing better, and nobody enjoys that.',
+    shared: 'Shared path: walkers and cyclists together. Cheaper than two routes, but busy ones get near-misses.',
+    cycleway: 'Cycleway: bikes only, fast and safe. Walkers keep off it unless it saves them a long way.',
     fence: 'Drag to build a fence. Most people walk around it. Not all.',
     hedge: 'Hedges are cheaper than fences, until someone pushes through.',
     flowers: 'Flowerbeds look lovely and make people walk around them. Mostly.',
@@ -292,7 +298,7 @@ function applyFree(a, b) {
 }
 
 function report(r) {
-  const name = { path: 'path', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
+  const name = { path: 'footpath', shared: 'shared path', cycleway: 'cycleway', fence: 'fence', hedge: 'hedge', flowers: 'flowerbed', turf: 'fresh turf', bulldoze: 'demolition' }[ui.tool];
   if (r.n) hint(`${r.n} m² of ${name} · ${r.spent < 0 ? `${money(-r.spent)} refunded` : money(r.spent)}`, 2600);
   if (r.short) toast('Over budget', 'The Committee has declined to fund the rest. Bulldoze something for a refund, or build smarter.', 'warn');
   updateHud(true);
@@ -330,8 +336,10 @@ function inspectHover(c) {
     const wear = Math.round(sim.wear[i] * 100);
     const label = {
       [T.GRASS]: wear > 60 ? `Bare dirt · ${wear}% worn` : wear > 20 ? `Trodden lawn · ${wear}% worn` : 'Healthy lawn',
-      [T.PATH]: sim.owned[i] ? 'Path (yours)' : 'Path (existing)',
-      [T.PLAZA]: 'Paving', [T.GATE]: `Entrance: ${sim.gates[sim.gateOf[i] - 1]?.label ?? ''}`,
+      [T.PATH]: sim.owned[i] ? 'Footpath (yours)' : 'Footpath (existing)',
+      [T.SHARED]: sim.owned[i] ? 'Shared path (yours)' : 'Shared path',
+      [T.CYCLEWAY]: sim.owned[i] ? 'Cycleway (yours)' : 'Cycleway',
+      [T.PLAZA]: 'Paving', [T.GATE]: `Entrance: ${sim.gates[sim.gateOf[i] - 1]?.label ?? ''}${sim.gates[sim.gateOf[i] - 1]?.cycle ? ' (cycle route)' : ''}`,
       [T.WATER]: 'Water. Nobody walks here. Yet.', [T.FENCE]: 'Fence', [T.WALL]: 'Boundary wall',
       [T.HEDGE]: sim.health[i] > 0.15 ? `Hedge · ${Math.round(sim.health[i] * 100)}% intact` : 'Hole in the hedge',
       [T.FLOWERS]: sim.health[i] > 0.2 ? `Flowerbed · ${Math.round(sim.health[i] * 100)}% alive` : 'Trampled flowerbed',
@@ -345,26 +353,27 @@ function inspectHover(c) {
 
 // ------------------------------------------------------------------ actions
 function paveQuote() {
-  const cells = sim.trailCells(0.5);
-  if (cells.length < 6) { hint('No worn trails yet. Let people walk for a few days first.', 3500); return; }
-  const q = sim.quote('path', cells);
-  const afford = Math.min(cells.length, Math.floor(sim.remaining / PRICES.path));
-  $('pave-text').textContent = afford < cells.length
-    ? `${cells.length} m² of trail is worn in. You can afford ${afford} m² (the most-worn first) for ${money(afford * PRICES.path)}.`
-    : `Pave ${cells.length} m² of worn trail for ${money(q.total)}?`;
+  const q = sim.quoteTrails(0.5);
+  if (q.n < 6) { hint('No worn trails yet. Let people walk for a few days first.', 3500); return; }
+  const mixNote = q.shared ? ` Trails cyclists use become shared path; the rest become footpath.` : '';
+  $('pave-text').textContent = (q.afford < q.n
+    ? `${q.n} m² of trail is worn in. You can afford ${q.afford} m² (the most-worn first).`
+    : `Pave ${q.n} m² of worn trail for ${money(q.total)}?`) + mixNote;
   $('pave-confirm').hidden = false;
   $('pave-btn').hidden = true;
 }
 function paveConfirm(yes) {
   $('pave-confirm').hidden = true; $('pave-btn').hidden = false;
   if (!yes || !sim) return;
-  const r = sim.build('path', sim.trailCells(0.5));
+  const r = sim.paveTrails(0.5);
   if (r.n >= 20 && !sim.totals.pavedTrails) {
     sim.totals.pavedTrails = true;
     toast('Pave the Cowpaths', 'You built the paths people had already chosen. Planners have been told to do this since the 1960s.');
   }
   ui.forceGround = true;
+  const prev = ui.tool; ui.tool = 'path';
   report({ ...r });
+  ui.tool = prev;
 }
 
 function openReport(interim) {
@@ -475,8 +484,10 @@ function updateHud(force) {
   if (d && d.trips) {
     setVital('v-happy', d.satSum / d.trips, 0.6, 0.85);
     setVital('v-path', d.onPath / Math.max(1, d.onPath + d.onGrass), 0.5, 0.85);
+    if (d.bikeTrips) setVital('v-bike', d.bikeSat / d.bikeTrips, 0.6, 0.85);
   }
   $('v-incidents').textContent = `${sim.totals.hops} · ${sim.totals.flowersLost} · ${sim.totals.hedgeBreaches}`;
+  $('v-conflicts').textContent = String(d?.conflicts ?? 0);
   spark('spark-lawn', [...history.lawn, lawn]);
   spark('spark-happy', history.happy.length ? history.happy : []);
 }
@@ -604,9 +615,11 @@ function init() {
   buildTitle();
   requestAnimationFrame(frame);
 }
+const HEAT_LABELS = ['Heatmap: off', 'Heatmap: everyone', 'Heatmap: cyclists'];
 function toggleHeat() {
-  ui.heat = !ui.heat;
-  $('heat-btn').setAttribute('aria-pressed', String(ui.heat));
+  ui.heat = (ui.heat + 1) % 3;
+  $('heat-btn').setAttribute('aria-pressed', String(ui.heat > 0));
+  $('heat-label').textContent = HEAT_LABELS[ui.heat];
 }
 
 init();

@@ -57,7 +57,7 @@
             <button type="button" class="action" id="pave-no">Cancel</button>
           </div>
         </div>
-        <button type="button" class="action" id="heat-btn" aria-pressed="false">Footfall heatmap <kbd>H</kbd></button>
+        <button type="button" class="action" id="heat-btn" aria-pressed="false"><span id="heat-label">Heatmap: off</span> <kbd>H</kbd></button>
         <button type="button" class="action" id="inspect-btn">Call the inspection now</button>
       </div>
     </nav>
@@ -75,6 +75,8 @@
         <div class="vital"><span>Lawn condition</span><b id="v-lawn">100%</b><canvas class="spark" id="spark-lawn" width="120" height="28"></canvas></div>
         <div class="vital"><span>Public satisfaction</span><b id="v-happy">–</b><canvas class="spark" id="spark-happy" width="120" height="28"></canvas></div>
         <div class="vital"><span>Walking on paving</span><b id="v-path">–</b></div>
+        <div class="vital"><span>Cyclist satisfaction</span><b id="v-bike">–</b></div>
+        <div class="vital small"><span>Near-misses today</span><b id="v-conflicts">0</b></div>
         <div class="vital small"><span>Hops · flowers lost · hedge holes</span><b id="v-incidents">0 · 0 · 0</b></div>
       </section>
       <section class="card feed-card">

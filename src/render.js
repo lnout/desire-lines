@@ -22,6 +22,14 @@ const NOISE = (() => {
   return out;
 })();
 
+// Surface colours [fill r,g,b, edge r,g,b]: beige footpath pavers, pale concrete shared path, red-asphalt cycleway.
+const SURFACE = [];
+SURFACE[T.PATH] = [214, 206, 188, 162, 150, 125];
+SURFACE[T.PLAZA] = [214, 206, 188, 162, 150, 125];
+SURFACE[T.GATE] = [214, 206, 188, 162, 150, 125];
+SURFACE[T.SHARED] = [190, 196, 190, 128, 136, 130];
+SURFACE[T.CYCLEWAY] = [170, 70, 56, 112, 44, 36];
+
 const FLOWER_COLS = ['#f06aa0', '#ffd23f', '#b07cf0', '#ffffff', '#ff8b5e'];
 
 export class Renderer {
@@ -106,7 +114,7 @@ export class Renderer {
       const t = type[i];
       if (t !== T.PLAZA && t !== T.GATE) continue;
       const x = i % W, y = (i / W) | 0;
-      g.fillStyle = t === T.PLAZA ? '#cdc4b0' : '#d6cdb8';
+      g.fillStyle = t === T.PLAZA ? '#cdc4b0' : sim.gates[sim.gateOf[i] - 1]?.cycle ? '#b04a3c' : '#d6cdb8';
       g.fillRect(x * s, y * s, s + 0.5, s + 0.5);
       if (t === T.PLAZA && s > 5) {
         g.strokeStyle = 'rgba(120,108,88,0.18)'; g.lineWidth = 1;
@@ -115,6 +123,20 @@ export class Renderer {
     }
     g.strokeStyle = '#a2967d'; g.lineWidth = Math.max(1, s * 0.1);
     this.edges(g, sim, (t) => IS_PAVED[t] === 1 || t === T.BUILDING || t === T.WALL, s, (t) => t === T.PLAZA || t === T.GATE);
+
+    // road markings: small bike symbols on cycleways, bike + walker on shared paths
+    if (s >= 6) {
+      for (let i = 0; i < N; i++) {
+        const t = type[i];
+        if (t !== T.CYCLEWAY && t !== T.SHARED) continue;
+        const x = i % W, y = (i / W) | 0;
+        if ((x * 7 + y * 13) % 17 !== 0) continue;
+        let around = 0;
+        for (const j of [i - 1, i + 1, i - W, i + W]) if (type[j] === t) around++;
+        if (around < 3) continue;
+        this.drawMarking(g, (x + 0.5) * s, (y + 0.5) * s, s, t === T.SHARED);
+      }
+    }
 
     // walls
     for (let i = 0; i < N; i++) if (type[i] === T.WALL) {
@@ -235,14 +257,37 @@ export class Renderer {
         const p = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy;
         if (p < 0.36) continue;
         const o = (py * cw + px) * 4;
-        if (p < 0.47) { d[o] = 162; d[o + 1] = 150; d[o + 2] = 125; d[o + 3] = 255; }
+        // surface of the paved corner that contributes most to this pixel
+        const wa = a * (1 - fx) * (1 - fy), wb = b * fx * (1 - fy), wc = c * (1 - fx) * fy, we = e * fx * fy;
+        let ti = y0 * W + x0, wm = wa;
+        if (wb > wm) { wm = wb; ti = y0 * W + x1; }
+        if (wc > wm) { wm = wc; ti = y1 * W + x0; }
+        if (we > wm) { ti = y1 * W + x1; }
+        const col = SURFACE[sim.type[ti]] || SURFACE[T.PATH];
+        if (p < 0.47) { d[o] = col[3]; d[o + 1] = col[4]; d[o + 2] = col[5]; d[o + 3] = 255; }
         else {
           const n = NOISE[(Math.floor(v * 4 + 2) % GH) * GW + (Math.floor(u * 4 + 2) % GW)] || 0.5;
-          d[o] = 214 + n * 14; d[o + 1] = 206 + n * 12; d[o + 2] = 188 + n * 10; d[o + 3] = 255;
+          d[o] = col[0] + n * 14; d[o + 1] = col[1] + n * 12; d[o + 2] = col[2] + n * 10; d[o + 3] = 255;
         }
       }
     }
     g.putImageData(img, 0, 0);
+  }
+
+  drawMarking(g, cx, cy, s, shared) {
+    g.save();
+    g.strokeStyle = shared ? 'rgba(70,78,74,0.7)' : 'rgba(255,255,255,0.85)';
+    g.fillStyle = g.strokeStyle;
+    g.lineWidth = Math.max(1, s * 0.09);
+    const r = s * 0.22, ox = shared ? s * 0.25 : 0;
+    g.beginPath(); g.arc(cx - r * 1.3 + ox, cy + r * 0.4, r, 0, 7); g.stroke();
+    g.beginPath(); g.arc(cx + r * 1.3 + ox, cy + r * 0.4, r, 0, 7); g.stroke();
+    g.beginPath(); g.moveTo(cx - r * 1.3 + ox, cy + r * 0.4); g.lineTo(cx - r * 0.2 + ox, cy - r * 0.8); g.lineTo(cx + r * 1.3 + ox, cy + r * 0.4); g.stroke();
+    if (shared) {
+      g.beginPath(); g.arc(cx - s * 0.5, cy - s * 0.22, s * 0.09, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(cx - s * 0.5, cy - s * 0.1); g.lineTo(cx - s * 0.5, cy + s * 0.25); g.stroke();
+    }
+    g.restore();
   }
 
   // Outline the boundary of a region (cells where pred is true) against cells where it is not.
@@ -293,18 +338,23 @@ export class Renderer {
   }
 
   // ------------------------------------------------------------------ heatmap
-  updateHeat(sim) {
-    const d = this.himg.data;
+  updateHeat(sim, mode) {
+    const d = this.himg.data, src = mode === 2 ? sim.bikeHeat : sim.heat;
     let max = 1;
-    for (let i = 0; i < N; i++) if (sim.heat[i] > max) max = sim.heat[i];
+    for (let i = 0; i < N; i++) if (src[i] > max) max = src[i];
     const lm = Math.log1p(max);
     for (let i = 0; i < N; i++) {
-      const v = Math.log1p(sim.heat[i]) / lm;
+      const v = Math.log1p(src[i]) / lm;
       const o = i * 4;
-      // transparent → violet → magenta → orange → yellow
-      d[o] = mix(90, 255, smooth(0, 0.6, v));
-      d[o + 1] = mix(30, 230, smooth(0.5, 1, v));
-      d[o + 2] = mix(160, 60, smooth(0.2, 0.9, v));
+      if (mode === 2) {
+        // cyclists: deep blue → cyan → white
+        d[o] = mix(20, 240, smooth(0.5, 1, v)); d[o + 1] = mix(60, 250, smooth(0.15, 0.8, v)); d[o + 2] = mix(170, 255, smooth(0, 0.5, v));
+      } else {
+        // everyone: violet → magenta → orange → yellow
+        d[o] = mix(90, 255, smooth(0, 0.6, v));
+        d[o + 1] = mix(30, 230, smooth(0.5, 1, v));
+        d[o + 2] = mix(160, 60, smooth(0.2, 0.9, v));
+      }
       d[o + 3] = v < 0.04 ? 0 : 60 + 170 * v;
     }
     this.hctx.putImageData(this.himg, 0, 0);
@@ -332,7 +382,7 @@ export class Renderer {
     }
 
     if (ui.heat) {
-      if (this.frame % 10 === 1) this.updateHeat(sim);
+      if (this.frame % 10 === 1 || ui.heat !== this.heatMode) { this.updateHeat(sim, ui.heat); this.heatMode = ui.heat; }
       ctx.globalAlpha = 0.85;
       ctx.drawImage(this.heatC, 0, 0, this.canvas.width, this.canvas.height);
       ctx.globalAlpha = 1;
@@ -384,11 +434,13 @@ export class Renderer {
     ctx.beginPath(); ctx.ellipse(x + s * 0.15, y + s * 0.2, s * 0.5, s * 0.36, 0, 0, 7); ctx.fill();
 
     if (P.dog) {
-      const dx = x + Math.cos(w.dogA) * s * 1.3 + w.hx * s * 0.8, dy = y + Math.sin(w.dogA * 1.3) * s * 1.1 + w.hy * s * 0.8;
+      const dx = w.dogX * s, dy = w.dogY * s;
+      const da = Math.atan2(dy - y, dx - x);
       ctx.strokeStyle = 'rgba(40,30,20,0.6)'; ctx.lineWidth = Math.max(1, s * 0.06);
       ctx.beginPath(); ctx.moveTo(x, y - lift); ctx.lineTo(dx, dy); ctx.stroke();
       ctx.fillStyle = '#c08a4a';
-      ctx.beginPath(); ctx.ellipse(dx, dy, s * 0.32, s * 0.2, Math.atan2(w.hy, w.hx) + Math.sin(w.dogA) * 0.6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(dx, dy, s * 0.32, s * 0.2, da, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(dx + Math.cos(da) * s * 0.3, dy + Math.sin(da) * s * 0.3, s * 0.14, 0, 7); ctx.fill();
     }
 
     ctx.save();
@@ -429,9 +481,9 @@ export class Renderer {
       if (cy < 2) ly += fs * 1.3; else if (cy > H - 2) ly -= fs * 1.3;
       if (cx < 2) lx += tw / 2 + fs * 0.4; else if (cx > W - 2) lx -= tw / 2 + fs * 0.4;
       lx = Math.max(tw / 2 + 4, Math.min(this.canvas.width - tw / 2 - 4, lx));
-      ctx.fillStyle = 'rgba(23,48,34,0.86)';
+      ctx.fillStyle = g.cycle ? 'rgba(150,52,40,0.94)' : 'rgba(23,48,34,0.86)';
       ctx.beginPath(); ctx.roundRect(lx - tw / 2, ly - fs * 0.75, tw, fs * 1.5, fs * 0.3); ctx.fill();
-      ctx.fillStyle = '#f2c230';
+      ctx.fillStyle = g.cycle ? '#ffffff' : '#f2c230';
       ctx.textAlign = 'center';
       ctx.fillText(g.label, lx, ly + fs * 0.05);
     }

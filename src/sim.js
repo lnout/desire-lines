@@ -1,4 +1,4 @@
-import { mulberry32, pickWeighted, gauss } from './rng.js';
+import { mulberry32, pickWeighted, gauss, pick } from './rng.js';
 import { PERSONAS, sayLine, submission } from './personas.js';
 
 // ---------------------------------------------------------------------------
@@ -7,9 +7,13 @@ import { PERSONAS, sayLine, submission } from './personas.js';
 export const W = 96, H = 64, N = W * H;
 export const T = Object.freeze({
   GRASS: 0, PATH: 1, PLAZA: 2, GATE: 3, BUILDING: 4, WATER: 5, TREE: 6, WALL: 7, FENCE: 8, HEDGE: 9, FLOWERS: 10,
+  SHARED: 11, CYCLEWAY: 12,
 });
 export const IS_PAVED = new Uint8Array(16);
-IS_PAVED[T.PATH] = IS_PAVED[T.PLAZA] = IS_PAVED[T.GATE] = 1;
+IS_PAVED[T.PATH] = IS_PAVED[T.PLAZA] = IS_PAVED[T.GATE] = IS_PAVED[T.SHARED] = IS_PAVED[T.CYCLEWAY] = 1;
+// Surfaces you can lay as linear routes (footpath, shared path, cycleway).
+export const IS_ROUTE = new Uint8Array(16);
+IS_ROUTE[T.PATH] = IS_ROUTE[T.SHARED] = IS_ROUTE[T.CYCLEWAY] = 1;
 
 export const DAY_SECONDS = 240;          // sim-seconds per day (06:00–21:00)
 export const DAY_START = 6, DAY_HOURS = 15;
@@ -21,16 +25,25 @@ const MAX_WALKERS = 240;
 const SIGN_R = 8;
 
 // How much each kind of person minds each surface. Lower = more attractive.
+// path = footpath, shared = shared path, cycleway = bikes-only lane.
 export const PROFILES = {
-  rushed:  { grass: 0.78, fence: 5,   hedge: 14,  flowers: 1.7, path: PATH_COST, sign: 0.08 },
-  normal:  { grass: 1.0,  fence: 12,  hedge: 26,  flowers: 2.6, path: PATH_COST, sign: 0.3 },
-  careful: { grass: 1.45, fence: 60,  hedge: 90,  flowers: 6,   path: PATH_COST, sign: 0.75 },
-  rebel:   { grass: 0.6,  fence: 2.6, hedge: 6,   flowers: 1.1, path: PATH_COST, sign: -0.15 },
-  wheels:  { grass: 2.3,  fence: 120, hedge: 300, flowers: 12,  path: 0.55,      sign: 0 },
+  rushed:  { grass: 0.78, fence: 5,   hedge: 14,  flowers: 1.7, path: PATH_COST, shared: 0.64, cycleway: 0.88, plaza: PATH_COST, sign: 0.08 },
+  normal:  { grass: 1.0,  fence: 12,  hedge: 26,  flowers: 2.6, path: PATH_COST, shared: 0.64, cycleway: 1.05, plaza: PATH_COST, sign: 0.3 },
+  careful: { grass: 1.45, fence: 60,  hedge: 90,  flowers: 6,   path: PATH_COST, shared: 0.68, cycleway: 1.6,  plaza: PATH_COST, sign: 0.75 },
+  rebel:   { grass: 0.6,  fence: 2.6, hedge: 6,   flowers: 1.1, path: PATH_COST, shared: 0.62, cycleway: 0.7,  plaza: PATH_COST, sign: -0.15 },
+  wheels:  { grass: 2.3,  fence: 120, hedge: 300, flowers: 12,  path: 0.55,      shared: 0.58, cycleway: 1.1,  plaza: 0.55,      sign: 0 },
+  // Cyclists: fast and happy on a cycleway, fine on a shared path, slow and unwelcome on a footpath.
+  cycle:   { grass: 2.6,  fence: 150, hedge: 300, flowers: 14,  path: 1.45,      shared: 0.52, cycleway: 0.4,  plaza: 0.9,       sign: 0 },
 };
 
+// Cyclists' speed on each surface, relative to their top speed.
+const BIKE_SPEED = new Float32Array(16).fill(0.6);
+BIKE_SPEED[T.CYCLEWAY] = 1; BIKE_SPEED[T.SHARED] = 0.85; BIKE_SPEED[T.GATE] = 0.85; BIKE_SPEED[T.PATH] = 0.65; BIKE_SPEED[T.PLAZA] = 0.65;
+
 // Construction prices, per square metre (or per item for signs).
-export const PRICES = { path: 30, fence: 25, hedge: 15, flowers: 20, sign: 150, turf: 5, bulldoze: 8 };
+export const PRICES = { path: 30, shared: 38, cycleway: 42, fence: 25, hedge: 15, flowers: 20, sign: 150, turf: 5, bulldoze: 8 };
+const ROUTE_TYPE = { path: T.PATH, shared: T.SHARED, cycleway: T.CYCLEWAY };
+const ROUTE_TOOL = { [T.PATH]: 'path', [T.SHARED]: 'shared', [T.CYCLEWAY]: 'cycleway' };
 
 // 16-neighbourhood (orthogonal, diagonal, knight moves) so shortest routes
 // across open lawn come out close to straight lines instead of 8-way zigzags.
@@ -50,6 +63,8 @@ for (let dy = -2; dy <= 2; dy++) {
     NB.push({ dx, dy, len: Math.hypot(dx, dy), kind, m1x, m1y, m2x, m2y });
   }
 }
+
+const P_DOG = Object.fromEntries(Object.entries(PERSONAS).map(([k, v]) => [k, !!v.dog]));
 
 const DIRS = 20;
 const CS = new Float32Array(DIRS), SN = new Float32Array(DIRS);
@@ -150,7 +165,7 @@ export const dayCurve = (h) => rawCurve(h) / CURVE_NORM;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 function freshDay() {
-  return { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, ratioSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0 };
+  return { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, ratioSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +178,7 @@ export class Sim {
     this.health = new Float32Array(N);
     this.owned = new Uint8Array(N);     // 1 = built by the player (refundable)
     this.heat = new Float32Array(N);    // recent footfall (decays), for the heatmap
+    this.bikeHeat = new Float32Array(N); // recent cycling traffic (decays)
     this.signPen = new Float32Array(N);
     this.gateOf = new Int16Array(N);    // gate index + 1, 0 = none
     this.buildings = []; this.trees = []; this.gates = []; this.signs = []; this.labels = [];
@@ -173,7 +189,7 @@ export class Sim {
     this.budget = level.budget; this.spent = 0;
     this.version = 0;                   // bumps whenever the static layout changes
     this.today = freshDay(); this.days = [];
-    this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false };
+    this.totals = { hops: 0, flowersLost: 0, hedgeBreaches: 0, trips: 0, paved: 0, fenced: 0, signs: 0, pavedTrails: false, conflicts: 0, cycleway: 0, shared: 0 };
     this.nextId = 1; this.subNo = 1; this.recentSubs = [];
     this.inspected = false;
 
@@ -209,7 +225,11 @@ export class Sim {
       let v;
       switch (type[i]) {
         case T.GRASS: v = (1 - 0.4 * wear[i]) * P.grass + signPen[i] * P.sign; break;
-        case T.PATH: case T.PLAZA: case T.GATE: v = P.path; break;
+        case T.PATH: v = P.path; break;
+        case T.SHARED: v = P.shared; break;
+        case T.CYCLEWAY: v = P.cycleway; break;
+        case T.PLAZA: v = P.plaza; break;
+        case T.GATE: v = Math.min(P.path, P.shared, P.cycleway); break;
         case T.FLOWERS: v = health[i] > 0.2 ? P.flowers : (1 - 0.4 * wear[i]) * P.grass; break;
         case T.HEDGE: v = health[i] > 0.15 ? P.hedge : (1 - 0.4 * wear[i]) * P.grass; break;
         case T.FENCE: v = P.fence; break;
@@ -277,7 +297,7 @@ export class Sim {
       speed: P.speed * (0.85 + this.rng() * 0.3), wobble: P.wobble, phase: this.rng() * 6.28, wf: 0.6 + this.rng() * 0.8,
       origin, dest, walked: 0, onGrass: 0, onPath: 0, hops: 0, trampled: 0, mudWalked: 0, sawSign: false,
       age: Math.round(a0 + this.rng() * (a1 - a0)), t: 0, best: f[c], stall: 0, cell: c, z: 0, sayCd: 0,
-      dogA: this.rng() * 6.28,
+      dogA: this.rng() * 6.28, dogX: x, dogY: y, onCycleway: 0, onFootpath: 0, conflicts: 0, conflictCd: 0, bike: !!P.bike,
     };
     this.walkers.push(w);
     if (this.rng() < 0.05) this.say(w, 'spawn', 1);
@@ -303,7 +323,8 @@ export class Sim {
     if (this.regrowAcc >= 1) {
       const f = 1 - REGROW * this.regrowAcc, hf = 1 - this.regrowAcc / (2.5 * DAY_SECONDS);
       const wear = this.wear, heat = this.heat;
-      for (let i = 0; i < N; i++) { wear[i] *= f; heat[i] *= hf; }
+      const bh = this.bikeHeat;
+      for (let i = 0; i < N; i++) { wear[i] *= f; heat[i] *= hf; bh[i] *= hf; }
       this.regrowAcc = 0;
     }
 
@@ -362,7 +383,7 @@ export class Sim {
     const hl = Math.hypot(w.hx, w.hy) || 1;
     w.hx /= hl; w.hy /= hl;
 
-    const sp = w.speed;
+    const sp = w.bike ? w.speed * BIKE_SPEED[this.type[ci]] * (w.conflictCd > 1.5 ? 0.45 : 1) : w.speed;
     let nx = w.x + w.hx * sp * dt, ny = w.y + w.hy * sp * dt;
     if (!this.passable(nx, ny, cost)) {
       // Slide along whatever we bumped into.
@@ -380,7 +401,10 @@ export class Sim {
     w.walked += d;
     const ni = (ny | 0) * W + (nx | 0);
     const t = this.type[ni];
-    if (IS_PAVED[t]) { w.onPath += d; this.today.onPath += d; }
+    if (IS_PAVED[t]) {
+      w.onPath += d; this.today.onPath += d;
+      if (t === T.CYCLEWAY) w.onCycleway += d; else if (t === T.PATH) w.onFootpath += d;
+    }
     else { w.onGrass += d; this.today.onGrass += d; if (this.wear[ni] > 0.6) w.mudWalked += d; }
     this.today.walked += d;
     if (t === T.GRASS || (t === T.FLOWERS && this.health[ni] <= 0.2) || (t === T.HEDGE && this.health[ni] <= 0.15)) {
@@ -388,11 +412,59 @@ export class Sim {
       if (PERSONAS[w.persona].dog) this.trample(ni, d * 0.4); // the dog counts too
     }
     this.heat[ni] += d;
+    if (w.bike) { this.bikeHeat[ni] += d; this.checkConflicts(w, ni, t); }
+    if (w.conflictCd > 0) w.conflictCd -= dt;
     if (ni !== w.cell) { this.enterCell(w, ni, t); w.cell = ni; }
     if (w.z > 0) w.z = Math.max(0, w.z - dt * 2.5);
     w.sayCd -= dt;
-    w.dogA += dt * (2 + Math.sin(w.t));
+    if (P_DOG[w.persona]) this.stepDog(w, dt);
     return true;
+  }
+
+  // The dog ambles around its owner on a 2 m lead: a slowly drifting target point,
+  // approached smoothly, so it sniffs about instead of orbiting.
+  stepDog(w, dt) {
+    w.dogA += (this.rng() - 0.5) * dt * 1.6;
+    const tx = w.x + w.hx * 0.9 + Math.cos(w.dogA) * 1.2, ty = w.y + w.hy * 0.9 + Math.sin(w.dogA) * 1.2;
+    const k = 1 - Math.exp(-dt * 1.8);
+    w.dogX += (tx - w.dogX) * k; w.dogY += (ty - w.dogY) * k;
+    const dx = w.dogX - w.x, dy = w.dogY - w.y, L = Math.hypot(dx, dy);
+    if (L > 2) { w.dogX = w.x + (dx / L) * 2; w.dogY = w.y + (dy / L) * 2; }
+  }
+
+  // Near-misses between a cyclist and people on foot.
+  checkConflicts(c, ci, t) {
+    if (c.conflictCd > 0 || !(t === T.SHARED || t === T.CYCLEWAY || t === T.PATH)) return;
+    for (const p of this.walkers) {
+      if (p.bike) continue;
+      const dx = p.x - c.x, dy = p.y - c.y;
+      if (dx * dx + dy * dy > 1.6 || dx * c.hx + dy * c.hy < 0) continue;
+      const pt = this.type[(p.y | 0) * W + (p.x | 0)];
+      if (t === T.CYCLEWAY ? pt !== T.CYCLEWAY : !IS_PAVED[pt]) continue;
+      // A shared path is designed for mixing: most meetings there are polite passes.
+      if (t === T.SHARED && this.rng() > 0.35) { c.conflictCd = 2; return; }
+      c.conflictCd = 3; c.conflicts++; p.conflicts++;
+      this.today.conflicts++; this.totals.conflicts++;
+      if (t === T.CYCLEWAY && pt === T.CYCLEWAY) {
+        this.forceSay(c, pick(this.rng, ["It's a CYCLEWAY!", 'Bike lane, mate!', 'Ding ding! DING DING!']));
+        this.forceSay(p, pick(this.rng, ['Sorry!', 'Oh, is this for bikes?', 'It looked like a path...']));
+      } else if (t === T.PATH) {
+        this.forceSay(p, pick(this.rng, ['Get off the footpath!', 'This is a FOOTPATH.', 'Footpaths are for feet!']));
+      } else {
+        this.forceSay(c, pick(this.rng, ['Ding ding!', 'On your right!', 'Passing!']));
+        if (this.rng() < 0.4) this.forceSay(p, pick(this.rng, ['Woah!', 'Nearly had me there.', 'Slow down!']));
+      }
+      if (this.totals.conflicts === 1) this.toast('warn', 'First near-miss', t === T.PATH
+        ? 'A cyclist rode through people on a footpath. Cyclists need their own route.'
+        : 'A cyclist and a pedestrian nearly collided. Busy routes may need a separate cycleway.');
+      return;
+    }
+  }
+
+  forceSay(w, text) {
+    if (w.sayCd > 4) return;
+    w.sayCd = 10;
+    this.events.push({ kind: 'say', id: w.id, text });
   }
 
   passable(x, y, cost) {
@@ -414,7 +486,7 @@ export class Sim {
     const x = i % W, y = (i / W) | 0;
     for (let yy = Math.max(0, y - r); yy <= Math.min(H - 1, y + r); yy++)
       for (let xx = Math.max(0, x - r); xx <= Math.min(W - 1, x + r); xx++)
-        if (this.type[yy * W + xx] === T.PATH) return true;
+        if (IS_ROUTE[this.type[yy * W + xx]]) return true;
     return false;
   }
 
@@ -449,10 +521,12 @@ export class Sim {
         else if (this.nearPaved(i, 3)) this.say(w, 'grass', 0.5);
         else this.say(w, 'grass', 0.2);
       }
-    } else if (t === T.PATH && this.rng() < 0.012) {
+    } else if (IS_ROUTE[t] && this.rng() < 0.012) {
       const g = this.gates[w.dest];
       const ratioSoFar = w.walked / Math.max(4, Math.hypot(w.x - w.sx, w.y - w.sy));
-      this.say(w, ratioSoFar > 1.4 && w.walked > 25 ? 'detour' : 'path', 0.6);
+      const ctx = ratioSoFar > 1.4 && w.walked > 25 ? 'detour'
+        : t === T.CYCLEWAY ? 'cycleway' : w.bike && t === T.PATH ? 'footpath' : w.bike && t === T.SHARED ? 'shared' : 'path';
+      this.say(w, ctx, 0.6);
       void g;
     }
   }
@@ -478,12 +552,17 @@ export class Sim {
     s -= grassFrac * P.grassHate;
     s -= Math.min(0.3, w.hops * 0.15 * P.hopHate);
     s -= Math.min(0.4, (w.mudWalked / Math.max(1, w.walked)) * P.mudHate);
+    s -= Math.min(0.35, w.conflicts * 0.15);
     s = clamp(s, 0, 1);
     const D = this.today;
     D.trips++; D.satSum += s; D.ratioSum += Math.min(ratio, 3);
+    if (w.bike) { D.bikeTrips++; D.bikeSat += s; }
     this.totals.trips++;
     if (this.rng() < 0.07) {
-      const trip = { persona: w.persona, ratio, grassFrac, hops: w.hops, trampled: w.trampled, sawSign: w.sawSign, age: w.age, mud: w.mudWalked > 10 };
+      const trip = {
+        persona: w.persona, ratio, grassFrac, hops: w.hops, trampled: w.trampled, sawSign: w.sawSign, age: w.age, mud: w.mudWalked > 10,
+        conflicts: w.conflicts, cyclewayFrac: w.onCycleway / Math.max(1, w.walked), footpathFrac: w.onFootpath / Math.max(1, w.walked),
+      };
       // Re-roll a few times so the feed doesn't repeat itself.
       let sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
       for (let k = 0; k < 4 && this.recentSubs.includes(sub.text); k++) sub = submission(this.rng, trip, this.gates[w.origin].label, g.label);
@@ -509,10 +588,11 @@ export class Sim {
   canBuild(tool, i) {
     const t = this.type[i];
     switch (tool) {
-      case 'path': return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE;
-      case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (t === T.PATH && this.owned[i]);
+      case 'path': case 'shared': case 'cycleway':
+        return t === T.GRASS || t === T.FLOWERS || t === T.HEDGE || t === T.FENCE || (IS_ROUTE[t] === 1 && t !== ROUTE_TYPE[tool]);
+      case 'fence': case 'hedge': case 'flowers': return t === T.GRASS || (IS_ROUTE[t] === 1 && this.owned[i] === 1);
       case 'turf': return t === T.GRASS && this.wear[i] > 0.08;
-      case 'bulldoze': return t === T.PATH || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
+      case 'bulldoze': return IS_ROUTE[t] === 1 || t === T.FENCE || t === T.HEDGE || t === T.FLOWERS;
       default: return false;
     }
   }
@@ -523,7 +603,7 @@ export class Sim {
     return PRICES[tool];
   }
   ownedTool(i) {
-    return { [T.PATH]: 'path', [T.FENCE]: 'fence', [T.HEDGE]: 'hedge', [T.FLOWERS]: 'flowers' }[this.type[i]] || 'path';
+    return ROUTE_TOOL[this.type[i]] || { [T.FENCE]: 'fence', [T.HEDGE]: 'hedge', [T.FLOWERS]: 'flowers' }[this.type[i]] || 'path';
   }
 
   quote(tool, cells) {
@@ -535,7 +615,7 @@ export class Sim {
   get remaining() { return this.budget - this.spent; }
 
   // Apply a tool to many cells. Stops when the money runs out.
-  build(tool, cells) {
+  build(tool, cells, refresh = true) {
     let spent = 0, n = 0, short = false;
     for (const i of cells) {
       if (!this.canBuild(tool, i)) continue;
@@ -543,7 +623,10 @@ export class Sim {
       if (price > 0 && this.spent + price > this.budget) { short = true; break; }
       this.spent += price; spent += price; n++;
       switch (tool) {
-        case 'path': this.type[i] = T.PATH; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++; break;
+        case 'path': case 'shared': case 'cycleway':
+          this.type[i] = ROUTE_TYPE[tool]; this.owned[i] = 1; this.wear[i] = 0; this.totals.paved++;
+          if (tool !== 'path') this.totals[tool]++;
+          break;
         case 'fence': this.type[i] = T.FENCE; this.owned[i] = 1; this.totals.fenced++; break;
         case 'hedge': this.type[i] = T.HEDGE; this.owned[i] = 1; this.health[i] = 1; break;
         case 'flowers': this.type[i] = T.FLOWERS; this.owned[i] = 1; this.health[i] = 1; this.wear[i] = 0; break;
@@ -551,7 +634,7 @@ export class Sim {
         case 'bulldoze': this.type[i] = T.GRASS; this.owned[i] = 0; this.wear[i] = Math.max(this.wear[i], 0.55); break;
       }
     }
-    if (n) { this.version++; this.refreshAll(); }
+    if (n) { this.version++; if (refresh) this.refreshAll(); }
     return { spent, n, short };
   }
 
@@ -593,6 +676,33 @@ export class Sim {
     for (let i = 0; i < N; i++) if (this.type[i] === T.GRASS && this.wear[i] >= threshold) out.push(i);
     out.sort((a, b) => this.wear[b] - this.wear[a]);
     return out;
+  }
+
+  // Which surface a worn cell should become: shared where bikes are a real share of the traffic.
+  suggestSurface(i) { return this.bikeHeat[i] > 0.2 * this.heat[i] ? 'shared' : 'path'; }
+
+  // Plan for paving worn trails, most-worn first, each cell on its suggested surface.
+  quoteTrails(threshold = 0.5) {
+    let total = 0, afford = 0, shared = 0, left = this.remaining;
+    const cells = this.trailCells(threshold);
+    for (const i of cells) {
+      const tool = this.suggestSurface(i), price = PRICES[tool];
+      total += price;
+      if (price <= left) { left -= price; afford++; if (tool === 'shared') shared++; }
+    }
+    return { n: cells.length, total, afford, shared };
+  }
+
+  paveTrails(threshold = 0.5) {
+    let spent = 0, n = 0, short = false, shared = 0;
+    for (const i of this.trailCells(threshold)) {
+      const tool = this.suggestSurface(i);
+      const r = this.build(tool, [i], false);
+      if (r.short) { short = true; continue; }
+      spent += r.spent; n += r.n; if (tool === 'shared') shared += r.n;
+    }
+    if (n) this.refreshAll();
+    return { spent, n, short, shared };
   }
 
   drainEvents() { const e = this.events; this.events = []; return e; }
@@ -654,7 +764,7 @@ function buildLevel(sim, level) {
       for (const c of cells) sim.gateOf[c] = gi + 1;
       sim.gates.push({
         label, cells, cx: x + w / 2, cy: y + h / 2, weight: opts.weight ?? 1, attract: opts.attract, peaks: opts.peaks,
-        icon: opts.icon ?? '•', labelAt: opts.labelAt,
+        icon: opts.icon ?? '•', labelAt: opts.labelAt, cycle: !!opts.cycle,
       });
     },
     label(x, y, text) { sim.labels.push({ x, y, text }); },

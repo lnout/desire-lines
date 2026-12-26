@@ -90,3 +90,36 @@ test('a fence across the route gets hopped rather than walked around', () => {
   run(sim, 1.5);
   assert.ok(sim.totals.hops > 5, `hops ${sim.totals.hops}`);
 });
+
+const cycleLevel = (extra = () => {}) => ({
+  id: 'c', name: 'c', budget: 1e6, tripsPerDay: 240,
+  mix: { cyclist: 2, commuter: 1 },
+  build(b, T) {
+    extra(b, T);
+    b.gate('W', 0, 30, 1, 4, { cycle: true });
+    b.gate('E', 95, 30, 1, 4, { cycle: true });
+  },
+});
+
+function bikeDay(sim) {
+  run(sim, 2);
+  const d = sim.days[1];
+  return { sat: d.bikeSat / d.bikeTrips, conflicts: d.conflicts, share: d.onPath / (d.onPath + d.onGrass) };
+}
+
+test('cyclists are happier with a cycleway than with a footpath or nothing', () => {
+  const none = bikeDay(new Sim(cycleLevel(), 21));
+  const foot = bikeDay(new Sim(cycleLevel((b, T) => b.line(T.PATH, [[1, 32], [94, 32]], 2)), 21));
+  const cyc = bikeDay(new Sim(cycleLevel((b, T) => b.line(T.CYCLEWAY, [[1, 32], [94, 32]], 2)), 21));
+  assert.ok(cyc.sat > foot.sat && foot.sat > none.sat, `none ${none.sat.toFixed(2)} foot ${foot.sat.toFixed(2)} cycleway ${cyc.sat.toFixed(2)}`);
+});
+
+test('cyclists riding a footpath full of walkers cause near-misses; a separate cycleway avoids them', () => {
+  const foot = bikeDay(new Sim(cycleLevel((b, T) => b.line(T.PATH, [[1, 32], [94, 32]], 2)), 8));
+  const split = bikeDay(new Sim(cycleLevel((b, T) => {
+    b.line(T.CYCLEWAY, [[1, 31], [94, 31]], 2);
+    b.line(T.PATH, [[1, 33.6], [94, 33.6]], 2);
+  }), 8));
+  assert.ok(foot.conflicts > 10, `footpath conflicts ${foot.conflicts}`);
+  assert.ok(split.conflicts < foot.conflicts / 3, `split conflicts ${split.conflicts} vs footpath ${foot.conflicts}`);
+});

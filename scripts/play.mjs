@@ -22,7 +22,7 @@ const after = await page.evaluate(() => ({ spent: window.desireLines.sim.spent, 
 console.log('after draw', after);
 
 // fence
-await page.keyboard.press('3');
+await page.keyboard.press('5');
 [x, y] = at(30, 40); await page.mouse.move(x, y); await page.mouse.down();
 [x, y] = at(50, 34); await page.mouse.move(x, y, { steps: 5 }); await page.mouse.up();
 

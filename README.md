@@ -17,13 +17,20 @@ whether your paths actually get used, and budget.
 
 | Key | Action |
 | --- | --- |
-| `1`–`8` | Look, Path, Fence, Hedge, Flowerbed, Sign, Re-turf, Bulldoze |
+| `1`–`0` | Look, Footpath, Shared path, Cycleway, Fence, Hedge, Flowerbed, Sign, Re-turf, Bulldoze |
 | Drag | Build (straight lines snap to 45°; hold Shift to stop snapping) |
 | Click a person | Follow them and trace the route they choose |
 | `Space` | Pause / resume |
-| `H` | Footfall heatmap |
+| `H` | Heatmap: off → everyone → cyclists |
 
-Tip: let people walk for a few days, then use **Pave worn trails**.
+Tip: let people walk for a few days, then use **Pave worn trails** (trails cyclists use become shared path).
+
+### Cycling
+
+Each park has cycle-route entrances on its boundary (red labels). Cyclists ride slowly and grumpily on
+grass and footpaths, happily on shared paths, and fastest on cycleways. Shared paths are cheaper than a
+separate cycleway plus footpath, but busy ones produce near-misses; walkers also stray onto cycleways
+when it saves them distance. Cyclist satisfaction is its own line in the inspection.
 
 ## How it works
 

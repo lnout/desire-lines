@@ -7,11 +7,11 @@ const only = process.argv[2];
 const strategies = {
   nothing: () => {},
   core: (sim) => {
-    if ([4, 9, 15].includes(sim.day) && sim._c !== sim.day) { sim._c = sim.day; sim.build('path', sim.trailCells(0.75)); sim.totals.pavedTrails = true; }
+    if ([4, 9, 15].includes(sim.day) && sim._c !== sim.day) { sim._c = sim.day; sim.paveTrails(0.75); sim.totals.pavedTrails = true; }
   },
-  paveDay4: (sim) => { if (sim.day === 5 && !sim._done) { sim._done = true; sim.build('path', sim.trailCells(0.5)); sim.totals.pavedTrails = true; } },
+  paveDay4: (sim) => { if (sim.day === 5 && !sim._done) { sim._done = true; sim.paveTrails(0.5); sim.totals.pavedTrails = true; } },
   paveTwice: (sim) => {
-    if ((sim.day === 4 || sim.day === 10) && sim._d !== sim.day) { sim._d = sim.day; sim.build('path', sim.trailCells(0.5)); sim.totals.pavedTrails = true; }
+    if ((sim.day === 4 || sim.day === 10) && sim._d !== sim.day) { sim._d = sim.day; sim.paveTrails(0.5); sim.totals.pavedTrails = true; }
   },
 };
 for (const level of LEVELS) {

@@ -23,7 +23,7 @@ export function lawnHealth(sim) {
 export function recentDays(sim, n = 7) {
   const days = sim.days.slice(-n);
   if (!days.length || sim.today.trips > 40) days.push(sim.today);
-  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0 };
+  const agg = { trips: 0, walked: 0, onGrass: 0, onPath: 0, satSum: 0, hops: 0, flowersLost: 0, hedgeBreaches: 0, gaveUp: 0, bikeTrips: 0, bikeSat: 0, conflicts: 0 };
   for (const d of days) for (const k in agg) agg[k] += d[k];
   return agg;
 }
@@ -32,6 +32,7 @@ export function recentDays(sim, n = 7) {
 export function inspect(sim) {
   const R = recentDays(sim);
   const happiness = R.trips ? R.satSum / R.trips : 0;
+  const bikeHappy = R.bikeTrips ? R.bikeSat / R.bikeTrips : happiness;
   const pathUse = R.onPath + R.onGrass > 0 ? R.onPath / (R.onPath + R.onGrass) : 0;
   const worn = wornShare(sim);
   const healthy = 1 - worn;
@@ -41,8 +42,8 @@ export function inspect(sim) {
   const budgetLeft = sandbox ? 0 : Math.max(0, sim.remaining / sim.budget);
   const incidents = sim.totals.flowersLost + sim.totals.hedgeBreaches * 2;
 
-  const wHappy = 0.42, wLawn = 0.3, wPath = 0.16, wBudget = sandbox ? 0 : 0.12;
-  const raw = (wHappy * happiness + wLawn * lawn + wPath * pathUse + wBudget * budgetLeft) / (wHappy + wLawn + wPath + wBudget);
+  const wHappy = 0.34, wBike = 0.12, wLawn = 0.28, wPath = 0.14, wBudget = sandbox ? 0 : 0.12;
+  const raw = (wHappy * happiness + wBike * bikeHappy + wLawn * lawn + wPath * pathUse + wBudget * budgetLeft) / (wHappy + wBike + wLawn + wPath + wBudget);
   const score = Math.max(0, Math.min(100, Math.round(raw * 100 - Math.min(8, incidents * 0.25))));
   const grade = score >= 87 ? 'A+' : score >= 78 ? 'A' : score >= 68 ? 'B' : score >= 58 ? 'C' : score >= 48 ? 'D' : 'F';
 
@@ -63,6 +64,11 @@ export function inspect(sim) {
   else if (pathUse > 0.85) notes.push(`${pct(pathUse)} of all walking happened on paving. The paths go where people go.`);
   if (happiness < 0.65) notes.push(`Public satisfaction is ${pct(happiness)}. Complaints come mostly from people with prams, bikes and hips.`);
   else if (happiness > 0.85) notes.push(`Public satisfaction is ${pct(happiness)}. Even the retirees are happy, which has never happened before.`);
+  const perDay = R.conflicts / Math.max(1, Math.min(7, sim.days.length || 1));
+  if (bikeHappy < 0.55) notes.push(`Cyclist satisfaction is ${pct(bikeHappy)}. They want a connected route between the cycle entrances, not grass and footpaths.`);
+  else if (bikeHappy > 0.82) notes.push(`Cyclist satisfaction is ${pct(bikeHappy)}. The local cycling advocacy group has sent a cake.`);
+  if (perDay > 15) notes.push(`About ${Math.round(perDay)} near-misses a day between cyclists and pedestrians. Separate them where it's busy.`);
+  else if (sim.totals.cycleway > 30 && perDay < 4) notes.push('Bikes and feet barely meet. The separated cycleway is doing its job.');
   if (green < 0.75) notes.push(`You paved ${pct(1 - green)} of the green space. The Committee asked for a park, not a car park.`);
   if (sim.totals.hops > 40) notes.push(`${sim.totals.hops} fence hops recorded. Your fence is now a popular fitness attraction.`);
   if (sim.totals.flowersLost > 0) notes.push(`${sim.totals.flowersLost} m² of flowerbed trampled. The petunias did not die in vain. Actually, they did.`);
@@ -76,6 +82,7 @@ export function inspect(sim) {
     score, grade, headline, notes,
     metrics: [
       { key: 'happiness', label: 'Public satisfaction', value: happiness, weight: wHappy },
+      { key: 'bike', label: 'Cyclist satisfaction', value: bikeHappy, weight: wBike },
       { key: 'lawn', label: 'Lawn condition', value: lawn, weight: wLawn },
       { key: 'path', label: 'Paths actually used', value: pathUse, weight: wPath },
       ...(sandbox ? [] : [{ key: 'budget', label: 'Budget left', value: budgetLeft, weight: wBudget }]),
@@ -92,6 +99,7 @@ export function achievements(sim, m) {
   if (t.flowersLost >= 25) a.push(['Petunia Massacre', '25 m² of flowers trampled.']);
   if (m.healthy < 0.75) a.push(['The Mud Years', 'A quarter of the lawn is dirt.']);
   if (t.paved === 0 && t.fenced === 0 && !sim.level.sandbox) a.push(['Laissez-faire', 'Built nothing at all. Bold.']);
+  if (t.cycleway >= 80) a.push(['Separated', 'Built 80 m² or more of cycleway.']);
   if (t.signs >= 5) a.push(['Sign Language', 'Installed five or more "Keep off the grass" signs.']);
   if (m.grade === 'A+') a.push(['Desire Fulfilled', 'Scored an A+.']);
   return a;
